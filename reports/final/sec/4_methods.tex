@@ -2,16 +2,31 @@
 
 \subsection{Model Architecture}
 
-The input image is split into non-overlapping $4\times4$ patches via a strided Conv2d (the \emph{patch embedding}), producing 64 tokens of dimension 192.
-A learnable \texttt{[CLS]} token is prepended, positional embeddings are added, and the resulting 65-token sequence passes through 9 Pre-LN transformer encoder blocks~\cite{dosovitskiy2021vit}.
-Each block applies multi-head self-attention (4 heads, dimension 192) followed by a two-layer MLP (hidden dimension 768), both with residual connections.
-The \texttt{[CLS]} output at the final block feeds a linear classification head producing 10 logits.
-Total trainable parameters: 4{,}028{,}170.
+Figure~\ref{fig:vit-arch} illustrates the complete Vision Transformer (ViT) architecture evaluated across all classification experiments, and Table~\ref{tab:vit-config} summarizes its hyperparameters.
+An input \cifar{} image $\mathbf{X} \in \R^{32\times 32\times 3}$ is partitioned into an $8\times 8$ grid of 64 non-overlapping $4\times 4$ RGB patches (each of dimensionality $d_p = 3\times 4\times 4 = 48$).
+A strided \texttt{Conv2d} layer ($4\times 4$ kernel, stride 4, 192 output channels) acts as the \emph{patch embedding}, linearly projecting each patch into a $D{=}192$-dimensional token vector.
+A learnable classification token \texttt{[CLS]} $\in \R^{192}$ is prepended to the 64 patch embeddings, and learnable positional embeddings $\mathbf{E}_\text{pos} \in \R^{65\times 192}$ are added element-wise, followed by dropout ($0.1$), producing the initial token sequence $\mathbf{Z}_0 \in \R^{65\times 192}$.
 
-Under the strong recipe, \textbf{stochastic depth} (DropPath~\cite{huang2016deep}) is applied to both residual paths in each block, with rate linearly scaled from 0 to 0.1 across the 9 blocks.
-This encourages each block to contribute independently rather than relying on the residual stream, acting as a structured dropout over depth.
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/vit_architecture.pdf}
+    \caption{\textbf{Vision Transformer (ViT-Small) architecture used in all classification experiments.}
+    \textbf{(1)~Patch Partition:} A $32\times 32\times 3$ \cifar{} image is divided into 64 non-overlapping $4\times 4$ patches.
+    \textbf{(2)~Patch Embedding \& Tokenization:} A strided \texttt{Conv2d} ($4\times 4$, stride 4) projects each $48$-dimensional RGB patch into $\R^{192}$; a learnable \texttt{[CLS]} token is prepended and learnable positional embeddings $\mathbf{E}_\text{pos}$ are added to form $\mathbf{Z}_0 \in \R^{65\times 192}$.
+    \textbf{(3)~Pre-LN Transformer Encoder:} Nine stacked Pre-LN blocks~\cite{dosovitskiy2021vit} each apply 4-head self-attention ($d_h{=}48$) and a two-layer GELU MLP ($192 \to 768 \to 192$) with residual connections; under the strong recipe, DropPath~\cite{huang2016deep} is linearly scaled from $0$ to $0.1$ across depth.
+    \textbf{(4)~Classification Head:} After a final LayerNorm, the \texttt{[CLS]} representation is extracted and projected linearly to 10 class logits (4{,}028{,}170 trainable parameters in total).}
+    \label{fig:vit-arch}
+\end{figure*}
 
-\begin{figure}[ht]
+The token sequence passes through $L{=}9$ stacked Pre-LN transformer encoder blocks~\cite{dosovitskiy2021vit}.
+Each block comprises two residual sub-layers: (i)~LayerNorm followed by multi-head self-attention ($H{=}4$ heads, per-head dimension $d_h = D/H = 48$), and (ii)~LayerNorm followed by a two-layer feed-forward MLP with GELU activation ($192 \to 768 \to 192$, expansion ratio $4.0$).
+After a final LayerNorm, the output representation of the \texttt{[CLS]} token is extracted and fed into a linear classification head ($\R^{192} \to \R^{10}$) to produce 10 class logits.
+In total, the model contains 4{,}028{,}170 trainable parameters.
+
+Under the strong recipe, \textbf{stochastic depth} (DropPath~\cite{huang2016deep}) is applied to both residual branches inside every encoder block, with the drop probability linearly scaled from $0$ at block~1 to $0.1$ at block~9.
+By stochastically bypassing residual transformations during training, DropPath regularizes depth and encourages individual blocks to learn complementary representations.
+
+\begin{table}[ht]
     \centering
     \small
     \begin{tabular}{ll}
@@ -20,88 +35,89 @@ This encourages each block to contribute independently rather than relying on th
         \midrule
         Image size      & $32\times32$            \\
         Patch size      & $4\times4$ (64 patches) \\
-        Embedding dim   & 192                     \\
-        Depth           & 9 blocks                \\
-        Attention heads & 4 (head dim 48)         \\
+        Embedding dim ($D$) & 192                 \\
+        Depth ($L$)     & 9 blocks                \\
+        Attention heads ($H$) & 4 ($d_h = 48$)    \\
         MLP ratio       & 4.0 (hidden 768)        \\
         Dropout         & 0.1                     \\
         Parameters      & 4{,}028{,}170           \\
         \bottomrule
     \end{tabular}
-    \captionof{table}{ViT configuration used in all experiments.}\label{tab:vit-config}
-\end{figure}
+    \caption{ViT-Small configuration used across all classification experiments.}\label{tab:vit-config}
+\end{table}
 
 \subsection{Adapting the Four CNN Tricks to ViT}
 
-Each trick was originally designed for the CNN in~\cite{garg2024cifar10}.
-We describe each trick, its rationale in the CNN context, and how we adapted it.
+Each acceleration technique was originally engineered for the fast \cifar{} CNN of Jordan~\cite{jordan2024cifar10}.
+Below, we summarize each method's motivation in its original CNN setting and detail how we adapt it to the ViT architecture.
 
-\paragraph{Frozen patch-whitening initialisation.}
-In the CNN, the first convolutional layer is initialised with whitened PCA filters of the training-set patch covariance, then frozen.
-The intent is to provide a rotation-invariant, decorrelated input representation from epoch 0, allowing subsequent layers to focus on learning discriminative features.
+\paragraph{Frozen patch-whitening initialization.}
+In Jordan's CNN, the first convolutional layer is initialized with whitened PCA filters estimated from the training-set patch covariance and then kept frozen.
+This provides a decorrelated, well-conditioned input basis from epoch~0, allowing deeper layers to devote capacity immediately to discriminative features.
 
-We apply the same procedure to the ViT's $4\times4$ Conv2d patch embedding.
-Let $\mathbf{\Sigma} = \mathbf{P}^\transpose \mathbf{P}/N$ be the covariance of all $3\times4\times4 = 48$-dimensional patches from the first 5{,}000 training images.
-Eigendecomposition gives $\mathbf{\Sigma} = \mathbf{V} \mathbf{\Lambda} \mathbf{V}^\transpose$, and the whitening filters are:
+We apply the same initialization to the ViT's $4\times4$ \texttt{Conv2d} patch-embedding layer.
+Let $\mathbf{\Sigma} = \mathbf{P}^\transpose \mathbf{P}/N$ denote the empirical covariance of flattened $d_p = 3\times4\times4 = 48$-dimensional patches extracted from the first 5{,}000 clean training images.
+Eigendecomposition yields $\mathbf{\Sigma} = \mathbf{V} \mathbf{\Lambda} \mathbf{V}^\transpose$, from which we construct paired positive/negative whitening filters:
 \begin{equation}
-    \mathbf{w}_k = -\mathbf{w}_{k+D} =
+    \mathbf{w}_k = -\mathbf{w}_{k+d_p} =
     \frac{\mathbf{v}_k}{\sqrt{\lambda_k + \varepsilon}},
-    \quad k=1,\dots,D,
+    \quad k=1,\dots,d_p,
 \end{equation}
-filling the first 96 of 192 embedding channels with positive/negative pairs.
-The remaining 96 channels retain He initialisation.
-The embedding is then frozen for the full training run.
+populating the first $2d_p = 96$ of the 192 embedding channels while retaining He initialization for the remaining 96 channels.
+The patch-embedding weights are then frozen for the entire training run.
 
-\paragraph{Dirac/identity initialisation.}
-In the CNN, the first $C_\text{in}$ filters of each grouped-convolution block are set to the Dirac delta, initialising them as near-identity maps.
-This is designed to ensure each block starts as a pass-through, with deviation from the identity learned progressively.
+\paragraph{Dirac (identity) initialization.}
+In the CNN, the first $C_\text{in}$ kernels of each subsequent convolutional layer are initialized as Dirac deltas, turning early layers into near-identity pass-throughs so that deviations from the identity are learned smoothly.
 
-We adapt this to the QKV and output projections of every attention block.
-Each of the three $D \times D$ sub-matrices of $\mathbf{W}_\text{QKV} \in \R^{3D \times D}$ is set to $\mathbf{I}_D$, and $\mathbf{W}_O \in \R^{D \times D}$ is set to $\mathbf{I}_D$.
-We also test a \emph{soft} variant: $\mathbf{W} \leftarrow \alpha \mathbf{I} + \left( 1 - \alpha \right) \mathbf{W}_\text{rand}$ at $\alpha = 0.3$, blending identity and standard random initialisation.
+We adapt this principle to the query--key--value (QKV) and output projection matrices of every self-attention layer.
+Each of the three $D \times D$ sub-matrices of $\mathbf{W}_\text{QKV} \in \R^{3D \times D}$ is initialized to the identity $\mathbf{I}_D$, and the output projection $\mathbf{W}_O \in \R^{D \times D}$ is likewise set to $\mathbf{I}_D$.
+To test whether exact identity initialization is overly restrictive for multi-head attention, we also evaluate a \emph{soft} variant that interpolates between identity and standard random initialization:
+$\mathbf{W} \leftarrow \alpha \mathbf{I}_D + (1 - \alpha)\mathbf{W}_\text{rand}$ with $\alpha = 0.3$.
 
 \paragraph{ScaleBias + Lookahead.}
-The CNN appends a fixed \texttt{Scale (1/9)} module after global max-pooling over a $3\times3$ spatial map.
-The factor $1/9$ normalises the sum of 9 pooled values.
-We generalise to a learnable per-feature affine transform $y_i = s_i x_i + b_i$ (ScaleBias) initialised at $s_i{=}1/9$, replacing the linear head.
-The ViT has no analogous pooling (the \texttt{[CLS]} output is a single vector), so the $1/9$ factor is architecturally unmotivated.
+Jordan's CNN appends a fixed $1/9$ output scaling factor after its final linear classifier (following $3\times3$ spatial pooling) and boosts BatchNorm bias learning rates alongside Lookahead optimization.
+To adapt output scaling to a transformer without spatial pooling, we insert a learnable per-feature affine layer $y_i = s_i x_i + b_i$ (\texttt{ScaleBias}) between the final \texttt{[CLS]} representation and a bias-free linear classifier.
+In the weak recipe, we initialize $s_i{=}1/9$ to mirror the CNN's fixed scaling factor; because the ViT aggregates information into a single \texttt{[CLS]} vector rather than pooling a $3\times3$ map, this $1/9$ factor lacks an architectural justification.
+Accordingly, in the strong recipe we set $s_i{=}1.0$ and pair it with the cosine learning-rate schedule.
 
-Lookahead~\cite{zhang2019lookahead} wraps the base optimiser (AdamW) with a slow-weight update:
+Lookahead~\cite{zhang2019lookahead} wraps the base optimizer (AdamW) with periodic slow-weight synchronization every $k$ steps:
 \begin{equation}
     \phi_{t+k} \gets \phi_t + \alpha \left( \theta_{t+k} - \phi_t \right),\quad
-    \theta \gets \phi_{t+k},
+    \theta_{t+k} \gets \phi_{t+k},
 \end{equation}
-with $k = 6$, $\alpha = 0.5$.
-In the strong recipe we use $s_i = 1.0$ and a cosine LR schedule instead of {OneCycleLR}.
+with $k = 6$ and $\alpha = 0.5$.
+(In the CNN masked-reconstruction suite of Section~\ref{sec:experiments}, \texttt{ScaleBias} follows Jordan's original $64\times$ BatchNorm bias learning-rate scaling so that every trick matches its native CNN definition.)
 
 \paragraph{Alternating flip.}
-Instead of random horizontal flip (independent Bernoulli ($p{=}0.5$) per sample), we deterministically flip every odd-indexed sample, guaranteeing exactly 50\% flipped images in every epoch with zero batch-level flip-count variance.
-The motivation is to reduce gradient noise from inconsistent flip counts within a batch.
+Standard horizontal flipping applies an independent $\text{Bernoulli}(0.5)$ draw to every training example at each epoch, causing some images to repeat the same orientation across consecutive epochs and introducing batch-level flip-count variance.
+To eliminate this stochasticity, our deterministic alternating-flip variant flips every odd-indexed training sample and leaves every even-indexed sample unflipped, ensuring an exact 50\% flip ratio across the dataset in every epoch.
 
-Figure~\ref{fig:flip-comparison} illustrates the difference.
-In random flip (left), the flip decision is re-drawn each epoch, so the same image may be flipped in one epoch and not the next, and the number of flips per batch varies.
-In alternating flip (right), each image has a fixed parity: odd-indexed images are always flipped, even-indexed images are never flipped.
-Every epoch and every batch sees exactly the same flip assignment, eliminating the stochastic component entirely.
+Figure~\ref{fig:flip-comparison} contrasts the two schemes across five epochs on eight \cifar{} images.
+Whereas random flipping (left) re-samples orientations independently each epoch, alternating flipping (right) assigns each sample a fixed odd/even parity that repeats identically across epochs.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
     \begin{subfigure}[t]{0.48\linewidth}
         \includegraphics[width=\linewidth]{figures/random_flip.png}
-        \caption{Random flip: flip decisions are re-sampled each epoch, producing variable flip patterns across rows.}\label{fig:random-flip}
+        \caption{Random flip: orientations are re-sampled each epoch, producing stochastic patterns across rows.}\label{fig:random-flip}
     \end{subfigure}
     \hfill
     \begin{subfigure}[t]{0.48\linewidth}
         \includegraphics[width=\linewidth]{figures/alternating_flip.png}
-        \caption{Alternating flip: each image has a fixed odd/even assignment that repeats identically every epoch.}\label{fig:alt-flip}
+        \caption{Alternating flip: each image follows a fixed odd/even parity that repeats identically across epochs.}\label{fig:alt-flip}
     \end{subfigure}
-    \caption{Random flip (left) vs.\ alternating flip (right) over five epochs on the same eight \cifar{} images (columns = images, rows = epochs). Random flip produces inconsistent patterns; alternating flip is deterministic and identical across epochs.}\label{fig:flip-comparison}
+    \caption{Comparison of random horizontal flip (left) and deterministic alternating flip (right) over five epochs on eight \cifar{} images (columns = images, rows = epochs).}\label{fig:flip-comparison}
 \end{figure}
 
 \subsection{Training Recipes}
 
-\begin{table}[h]
+Table~\ref{tab:recipes} summarizes the two training regimes.
+The \textbf{weak recipe} provides a controlled, low-variance setting with basic augmentation that closely parallels the CNN training environment, making individual trick effects straightforward to isolate.
+The \textbf{strong recipe} reflects modern best-practice ViT training on small datasets~\cite{touvron2021deit}, pushing baseline accuracy from $61.68\%$ to $81.42\%$ and testing whether CNN speed-up tricks remain beneficial when strong regularization and pixel-blending augmentations are active.
+
+\begin{table}[ht]
     \centering
-    \setlength{\tabcolsep}{3pt}
+    \setlength{\tabcolsep}{3.5pt}
     \small
     \begin{tabular}{lll}
         \toprule
@@ -115,9 +131,5 @@ Every epoch and every batch sees exactly the same flip assignment, eliminating t
         Mixup / CutMix & ---              & $\alpha{=}0.8$ / $\alpha{=}1.0$ \\
         \bottomrule
     \end{tabular}
-    \caption{Training recipe comparison. Both use AdamW, batch size 256, weight decay 0.05, label smoothing 0.1, AMP float16.}\label{tab:recipes}
+    \caption{Comparison of the weak and strong training recipes. Both regimes use AdamW, batch size 256, weight decay 0.05, label smoothing 0.1, and mixed-precision (FP16) training.}\label{tab:recipes}
 \end{table}
-
-The weak recipe provides a controlled, low-variance environment for isolating each trick's effect, comparable to the CNN's own training regime.
-The strong recipe pushes accuracy to the level achievable with current best-practice ViT training, testing whether the tricks remain useful at the higher baseline.
-

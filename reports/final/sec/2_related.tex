@@ -1,31 +1,30 @@
 \section{Related Work}\label{sec:related}
 
 \paragraph{Training acceleration for deep learning.}
-Reducing wall-clock training time without sacrificing accuracy is a longstanding goal.
-The DAWNBench competition~\cite{coleman2017dawnbench} formalised this as a benchmark, spurring work on cyclic learning rates~\cite{smith2019superconvergence}, mixed-precision training, and large-batch {SGD}.
-Garg~\etal~\cite{garg2024cifar10} pushed CNN classification to $94\%$ on \cifar{} in 3.29 seconds using four complementary tricks (patch whitening, Dirac init, ScaleBias+Lookahead, alternating flip).
-Our work investigates whether these same acceleration techniques remain effective when the model architecture (CNN $\to$ ViT) or task (classification $\to$ reconstruction) changes.
+Minimizing wall-clock training time without sacrificing generalization accuracy has been a longstanding benchmark objective.
+The DAWNBench competition~\cite{coleman2017dawnbench} formalized time-to-accuracy evaluation, motivating advances in cyclic learning rates~\cite{smith2019superconvergence}, mixed-precision training, and large-batch stochastic gradient descent (SGD).
+Building on this line of work, Jordan~\cite{jordan2024cifar10} trained a CNN to $94\%$ accuracy on \cifar{} in 3.29 seconds on a single GPU using four complementary techniques: frozen patch-whitening initialization, Dirac initialization, bias/output scaling with Lookahead, and alternating horizontal flipping.
+Our study evaluates whether these speed-up mechanisms persist when the architecture shifts from CNNs to ViTs or when the objective shifts from classification to masked pixel reconstruction.
 
 \paragraph{Vision Transformers on small datasets.}
-The original ViT~\cite{dosovitskiy2021vit} required large-scale pretraining to outperform CNNs on small datasets.
-DeiT~\cite{touvron2021deit} showed that careful training recipes---knowledge distillation, strong augmentation---allow ViTs to match ResNets without pretraining.
-Subsequent work~\cite{touvron2022deit3,liu2021swin} confirmed that augmentation strategy is the dominant factor for ViT efficiency on small datasets.
-Our dual-recipe design (weak vs.\ strong augmentation) is motivated directly by this finding: we test whether CNN tricks that help under simple augmentation remain effective under the state-of-the-art ViT recipe.
+Because the original ViT~\cite{dosovitskiy2021vit} lacks the spatial inductive biases of convolutions, it initially required large-scale pretraining to outperform CNNs on small benchmarks.
+DeiT~\cite{touvron2021deit} demonstrated that strong regularization and data-augmentation recipes---including RandAugment, Mixup, CutMix, and stochastic depth---enable ViTs to match ResNets when trained from scratch.
+Subsequent studies~\cite{touvron2022deit3,liu2021swin} reinforced that the augmentation and regularization recipe is the primary driver of data-efficient ViT performance.
+Our dual-recipe experimental design (weak vs.\ strong augmentation) directly builds on this insight, testing whether CNN speed-up techniques that aid convergence under mild augmentation remain effective under modern ViT training recipes.
 
-\paragraph{Masked reconstruction.}
-Masked image modelling---predicting corrupted or missing pixel regions---has emerged as a powerful self-supervised objective~\cite{he2022masked}.
-CNN encoder-decoders were among the first architectures applied to this task.
-We study whether CNN initialisation tricks (whitening, Dirac init) that accelerate classification training also accelerate the convergence of a CNN reconstruction model, extending the scope of the transferability question beyond classification.
+\paragraph{Masked image reconstruction.}
+Masked image modeling---predicting corrupted or missing pixel regions from visible context---has emerged as an effective self-supervised learning paradigm~\cite{he2022masked}.
+Convolutional encoder-decoder networks were among the earliest architectures applied to pixel-level reconstruction.
+By evaluating whether CNN speed-up tricks also accelerate convergence on a masked-RGB CNN reconstruction task, we both broaden the scope of transferability beyond classification and isolate input-distribution effects in a clean, unaugmented setting.
 
-\paragraph{Initialisation for transformers.}
-ReZero~\cite{bachlechner2021rezero} and T-Fixup~\cite{huang2020improve} propose identity-like initialisations for residual transformer blocks, showing that near-identity starts can remove the need for LR warmup.
-Our Dirac init is a stronger variant applied to the attention projections themselves; we show that full identity collapses head diversity, while soft blending ($\alpha{=}0.3$) can be mildly beneficial.
+\paragraph{Initialization for transformers.}
+ReZero~\cite{bachlechner2021rezero} and T-Fixup~\cite{huang2020improve} introduce identity-like initializations for residual transformer blocks, demonstrating that near-identity mappings can stabilize deep networks and eliminate learning-rate warmup.
+Our Dirac adaptation applies an even stronger identity prior directly to the self-attention projection matrices; we show that exact identity initialization induces head-symmetry collapse, whereas soft blending ($\alpha{=}0.3$) provides a mild accuracy gain under strong augmentation.
 
 \paragraph{Patch whitening.}
-Coates~\etal~\cite{coates2011importance} demonstrated that whitened patch features improve shallow CNN representations.
-The original ViT uses a learned linear projection; our work is the first to study frozen whitened patch embeddings under strong augmentation, revealing that the frozen-basis/augmentation statistics mismatch---not freezing per se---is the decisive factor.
+Coates and Ng~\cite{coates2011importance} showed that ZCA-whitened patch features substantially improve shallow visual representations.
+Whereas standard ViTs learn their patch-embedding projection from random initialization, our study is the first to evaluate frozen whitened patch embeddings under strong ViT augmentation, revealing that the statistical mismatch between the frozen clean-image basis and heavily augmented inputs---rather than freezing itself---causes performance degradation.
 
-\paragraph{Lookahead.}
-Zhang~\etal~\cite{zhang2019lookahead} introduced Lookahead as a wrapper that stabilises fast-optimizer trajectories via slow-weight interpolation, validated primarily with flat or mildly decaying LR schedules.
-We identify the conflict with monotonically decaying schedules (OneCycleLR, cosine decay) as a distinct failure mode independent of architecture.
-
+\paragraph{Lookahead optimization.}
+Zhang~\etal~\cite{zhang2019lookahead} proposed Lookahead as an optimizer wrapper that stabilizes fast-weight trajectories through periodic slow-weight interpolation, originally validated with flat or step-decayed learning-rate schedules.
+Our experiments highlight its incompatibility with continuously decaying schedules (OneCycleLR and cosine annealing) as a recipe-level failure mode independent of network architecture.

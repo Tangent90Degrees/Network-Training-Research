@@ -1,14 +1,13 @@
 \section{Experiments}
-
 \label{sec:experiments}
 
-\subsection{Setup}
+\subsection{Experimental Setup}
 
-Experiments run on a single NVIDIA RTX 4090 (24\,GB) per run, four runs in parallel across four GPUs.
-All results use the checkpoint with the highest validation accuracy, evaluated on the fixed 10{,}000-image test set.
-Each trick is tested in isolation; the ``All methods'' condition applies all four simultaneously.
+All ViT runs are executed on NVIDIA RTX 4090 GPUs (24\,GB VRAM), running up to four independent jobs in parallel across four GPUs.
+For every run, we select the checkpoint achieving the highest validation accuracy on the held-out 5{,}000-image split and report its final accuracy on the fixed 10{,}000-image \cifar{} test set.
+Each technique is evaluated in isolation against its matched baseline, and an ``All methods'' condition enables all four techniques simultaneously.
 
-\subsection{Main Results}
+\subsection{Main ViT Classification Results}
 
 \begin{table*}[ht]
     \centering
@@ -72,15 +71,19 @@ Each trick is tested in isolation; the ``All methods'' condition applies all fou
         \\
         \bottomrule
     \end{tabular}
-    \caption{Test accuracy under both training recipes. $\Delta$ is relative to the corresponding baseline.
-    Strong-recipe \methodC{} uses $s_i{=}1.0$ and cosine LR.
-    Bold marks the best single-trick result per recipe.}
+    \caption{Test accuracy on \cifar{} under both ViT training recipes.
+    $\Delta$ denotes the change in percentage points (pp) relative to the corresponding baseline.
+    Strong-recipe \methodC{} uses $s_i{=}1.0$ and cosine decay.
+    Boldface marks the best single-trick result in each regime.}
     \label{tab:results}
 \end{table*}
 
-Table~\ref{tab:results} shows the main results.
-Under the \textbf{weak recipe}, whitening ($+1.31$\pp{}) and alternating flip ($+0.80$\pp{}) are net-positive; Dirac and ScaleBias+Lookahead are harmful ($-7.90$\pp{} and $-15.97$\pp{}); all methods combined yields the worst result ($-23.63$\pp{}).
-Under the \textbf{strong recipe}, the ordering shifts: whitening flips to $-4.39$\pp{}, Dirac (full) narrows to $-2.22$\pp{}, and soft Dirac ($\alpha{=}0.3$) becomes the only net-positive trick ($+0.41$\pp{}).
+Table~\ref{tab:results} summarizes the classification results across both recipes.
+Under the \textbf{weak recipe}, representation- and data-level tricks transfer positively: frozen patch whitening improves test accuracy by $+1.31$\pp{} ($62.99\%$) and alternating flip adds $+0.80$\pp{} ($62.48\%$).
+In contrast, full Dirac initialization ($-7.90$\pp{}) and \methodC{} ($-15.97$\pp{}) substantially degrade accuracy, and combining all four techniques produces the sharpest drop ($-23.63$\pp{}).
+
+Under the \textbf{strong recipe}, the relative ranking shifts markedly.
+Frozen patch whitening reverses from the strongest positive trick to a $-4.39$\pp{} penalty, alternating flip turns mildly negative ($-0.82$\pp{}), full Dirac narrows its deficit from $-7.90$\pp{} to $-2.22$\pp{}, and soft Dirac initialization ($\alpha{=}0.3$) becomes the only net-positive modification ($+0.41$\pp{}, reaching $81.83\%$).
 
 \begin{table}[ht]
     \centering
@@ -88,54 +91,54 @@ Under the \textbf{strong recipe}, the ordering shifts: whitening flips to $-4.39
     \small
     \begin{tabular}{rcccccc}
         \toprule
-        Ep  & Base          & Alt           & White         & Dirac & SB+LA & All  \\
+        Epoch & Base          & Alt           & White         & Dirac & SB+LA & All  \\
         \midrule
-        50  & 47.8          & 49.7          & \textbf{53.4} & 41.2  & 40.2  & 44.8 \\
-        100 & 61.6          & 60.9          & \textbf{60.5} & 53.4  & 53.3  & 55.7 \\
-        150 & 68.2          & \textbf{69.3} & 65.2          & 63.6  & 63.2  & 61.2 \\
-        200 & 71.9          & \textbf{73.8} & 68.8          & 69.6  & 67.8  & 65.3 \\
-        250 & 75.7          & \textbf{77.3} & 73.8          & 74.7  & 71.5  & 68.3 \\
-        300 & \textbf{81.1} & 81.0          & 77.0          & 79.2  & 75.3  & 70.8 \\
+        50    & 47.8          & 49.7          & \textbf{53.4} & 41.2  & 40.2  & 44.8 \\
+        100   & \textbf{61.6} & 60.9          & 60.5          & 53.4  & 53.3  & 55.7 \\
+        150   & 68.2          & \textbf{69.3} & 65.2          & 63.6  & 63.2  & 61.2 \\
+        200   & 71.9          & \textbf{73.8} & 68.8          & 69.6  & 67.8  & 65.3 \\
+        250   & 75.7          & \textbf{77.3} & 73.8          & 74.7  & 71.5  & 68.3 \\
+        300   & \textbf{81.1} & 81.0          & 77.0          & 79.2  & 75.3  & 70.8 \\
         \bottomrule
     \end{tabular}
-    \caption{Validation accuracy (\%) at selected epochs, strong recipe.}
+    \caption{Validation accuracy (\%) at selected epochs under the strong recipe (\emph{Base}: baseline, \emph{Alt}: alternating flip, \emph{White}: frozen whitening, \emph{Dirac}: full Dirac, \emph{SB+LA}: ScaleBias+Lookahead, \emph{All}: all methods). Bold marks the highest value per epoch.}
     \label{tab:epochs}
 \end{table}
 
-Table~\ref{tab:epochs} traces convergence under the strong recipe.
-Whitening leads at epoch 50 (53.4\%) but is overtaken by epoch 150 as the frozen basis becomes mismatched to the increasingly augmented input distribution.
+Table~\ref{tab:epochs} and Figure~\ref{fig:curves} trace convergence throughout the 300-epoch strong-recipe runs.
+Notably, frozen whitening accelerates early learning---leading all methods by $+5.6$\pp{} at epoch~50 ($53.4\%$ vs.\ $47.8\%$)---but is overtaken by the baseline by epoch~100 ($60.5\%$ vs.\ $61.6\%$) and plateaus well below the baseline by epoch~300 ($77.0\%$ vs.\ $81.1\%$).
 
 \begin{figure*}[ht]
     \centering
     \includegraphics[width=\linewidth]{figures/comparison_v3.png}
-    \caption{Validation accuracy over 300 epochs (strong recipe). Soft Dirac and Alternating Flip track the baseline; Whitening, ScaleBias+Lookahead, and All Methods fall behind.}
+    \caption{Training accuracy under Mixup/CutMix (left) and clean-image validation accuracy (right) over 300 epochs under the strong recipe. Soft Dirac and Alternating Flip closely track the baseline, whereas Frozen Whitening, ScaleBias+Lookahead, and All Methods lag behind in later epochs.}
     \label{fig:curves}
 \end{figure*}
 
 \subsection{Why Whitening Reverses Under the Strong Recipe}
 
-The whitened filters are eigenvectors of the patch covariance computed from \emph{clean} training images, then frozen.
-Under the strong recipe, Mixup and CutMix blend pairs of images pixel-by-pixel, producing inputs whose patch statistics differ substantially from the clean-image basis.
-Because the embedding is frozen, it cannot adapt.
+The patch-whitening filters are eigenvectors of the patch covariance estimated from \emph{clean} training images and remain fixed throughout training.
+Under the strong recipe, Mixup and CutMix blend pairs of images directly at the pixel level, generating composite inputs whose local patch statistics diverge significantly from the clean-image covariance.
+Because the whitened projection is frozen, the embedding layer cannot adapt to this shifted distribution, capping long-term representation quality despite its strong head start at epoch~50.
 
-\paragraph{CNN reconstruction confirms the mechanism.}
-To isolate this effect, we run a controlled masked-pixel reconstruction experiment: a CNN encoder-decoder predicts the RGB values of 32 randomly masked $4\times4$ blocks per image, with \emph{no} augmentation beyond masking.
+\paragraph{CNN masked reconstruction confirms the mechanism.}
+To decouple the effect of \emph{freezing} from \emph{augmentation mismatch}, we conduct a controlled masked-pixel reconstruction experiment: a CNN encoder-decoder (mirroring Jordan's encoder) predicts the RGB values of 32 randomly masked $4\times4$ blocks per image over 20 epochs, with \emph{no} data augmentation beyond masking.
 
 \begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figures/cnn_reconstruction.png}
-    \caption{Masked RGB reconstruction MSE over 20 epochs (lower is better). Both whitening variants beat the random baseline. Trainable and frozen whitening are nearly identical, confirming that freezing itself does not hurt---only the input-distribution mismatch does.}
+    \caption{Validation MSE on masked RGB reconstruction over 20 epochs (lower is better). Both trainable and frozen whitening outperform the random baseline throughout training and yield virtually identical trajectories, confirming that freezing itself is benign when input statistics match.}
     \label{fig:reconstruction}
 \end{figure}
 
-As Figure~\ref{fig:reconstruction} shows, both trainable and frozen whitening outperform the random baseline at every epoch (final MSE: 0.01175 / 0.01176 vs.\ 0.01195, $\sim$1.7\% relative improvement).
-Critically, trainable and frozen whitening differ by only $\Delta = 0.000009$ MSE, confirming that \emph{freezing itself is not harmful}.
-The reversal in the classification task therefore stems entirely from the mismatch between the frozen basis and the augmented inputs.
+As shown in Figure~\ref{fig:reconstruction}, both trainable and frozen whitening consistently outperform the randomly initialized baseline at every epoch (final validation MSE: $0.01175$ and $0.01176$ vs.\ $0.01195$, a $\sim 1.7\%$ relative error reduction).
+Critically, trainable and frozen whitening differ by only $\Delta = 0.000009$ MSE, proving that \emph{freezing the whitening layer is not inherently detrimental}.
+The $-4.39$\pp{} reversal in strong-recipe ViT classification is therefore attributable specifically to the distributional mismatch between the frozen clean-image basis and the heavily augmented inputs.
 
-\subsection{All Tricks on CNN Reconstruction}
+\subsection{All Four Tricks on CNN Masked Reconstruction}
 
-We extend the reconstruction study to test all four tricks individually and combined, using the same masked-RGB task with 20 epochs and no augmentation beyond masking.
-Table~\ref{tab:recon} reports the final validation MSE, and Figure~\ref{fig:reconstruction_full} shows the convergence curves.
+We next expand the masked-RGB reconstruction study to evaluate all speed-up techniques individually and jointly over 20 epochs with a flat Adam learning rate and no pixel-blending augmentation.
+Table~\ref{tab:recon} reports final validation MSE, and Figure~\ref{fig:reconstruction_full} displays the convergence trajectories.
 
 \begin{table}[ht]
     \centering
@@ -143,7 +146,7 @@ Table~\ref{tab:recon} reports the final validation MSE, and Figure~\ref{fig:reco
     \setlength{\tabcolsep}{4pt}
     \begin{tabular}{lrr}
         \toprule
-        Variant           & Val MSE (ep 20) & $\Delta$ vs baseline \\
+        Variant           & Val MSE (ep 20) & $\Delta$ vs.\ baseline \\
         \midrule
         Baseline          & 0.012207 & ---           \\
         \midrule
@@ -156,70 +159,64 @@ Table~\ref{tab:recon} reports the final validation MSE, and Figure~\ref{fig:reco
         All methods       & \textbf{0.011075} & $-$9.27\% \\
         \bottomrule
     \end{tabular}
-    \caption{Final validation MSE on masked RGB reconstruction (lower is better).
-        $\Delta$ is relative improvement over the baseline MSE.}
+    \caption{Final validation MSE on CNN masked-RGB reconstruction at epoch~20 (lower is better). $\Delta$ denotes relative MSE change versus the baseline.}
     \label{tab:recon}
 \end{table}
 
 \begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figures/cnn_reconstruction_full.png}
-    \caption{MSE convergence over 20 epochs for all trick variants on CNN masked reconstruction.
-        All tricks improve over the baseline; Lookahead is the strongest single trick, and all methods combined achieves the best result.}
+    \caption{Validation MSE trajectories over 20 epochs across all trick variants on CNN masked reconstruction. Every individual technique improves upon the baseline, Lookahead provides the largest single gain, and combining all methods achieves the lowest error.}
     \label{fig:reconstruction_full}
 \end{figure}
 
-The results tell a strikingly different story from the ViT classification experiments.
-\emph{All} tricks reduce validation MSE, every single trick is helpful, and they compose constructively: all methods combined achieves $-9.27\%$ relative improvement, the best result.
+In stark contrast to ViT classification, \emph{every single technique} reduces validation MSE on CNN masked reconstruction, and the techniques compose constructively: combining all methods delivers the best performance ($-9.27\%$ relative MSE reduction).
+Three key findings explain this divergence:
 
-Three observations explain why reconstruction behaves differently from classification.
+\begin{enumerate}[leftmargin=*,topsep=2pt,itemsep=2pt]
+    \item \textbf{Frozen whitening succeeds without augmentation conflict.}
+    Because random block masking preserves the local patch covariance of visible regions, the frozen clean-image whitening basis remains aligned with the training inputs.
+    The resulting $-1.35\%$ MSE reduction parallels the weak-recipe ViT gain ($+1.31$\pp{}) and reinforces that augmentation mismatch---not weight freezing---drives the strong-recipe reversal.
 
-\textbf{(1) Frozen whitening works because there is no augmentation conflict.}
-Masking preserves the patch covariance of the original images, so the frozen whitened basis remains matched to the actual inputs throughout training.
-The $-1.35\%$ improvement mirrors the weak-recipe ViT result ($+1.31$\pp{}) and directly confirms that the reversal under the strong recipe was caused by augmentation mismatch, not by freezing.
+    \item \textbf{Lookahead is the strongest individual trick ($-5.12\%$).}
+    Whereas Lookahead clashed with cyclic and cosine learning-rate schedules in our ViT runs, the reconstruction model uses a flat Adam learning rate---the regime for which Lookahead was originally validated~\cite{zhang2019lookahead}.
+    Free of schedule interference, slow-weight interpolation dampens update oscillations and yields smooth, monotonic convergence, directly corroborating our schedule-conflict diagnosis.
 
-\textbf{(2) Lookahead is the strongest single trick ($-5.12\%$).}
-In the ViT experiments, Lookahead conflicted with the cyclic LR schedule.
-Here, we use a flat Adam LR for the reconstruction model---the regime for which Lookahead was originally validated.
-Without the schedule conflict, its slow-weight stabilisation reduces oscillation and produces smooth, monotonic convergence.
-This directly validates our diagnosis from the ViT experiments: Lookahead's harmful interaction was with the decaying LR schedule, not with learning in general.
+    \item \textbf{Dirac initialization benefits convolutional encoders.}
+    Unlike self-attention projections in a ViT, convolutional layers do not suffer from multi-head symmetry collapse under Dirac initialization.
+    Near-identity filters allow early encoder layers to relay spatial structure cleanly while the decoder learns masked-region inference, yielding a $-1.84\%$ MSE improvement consistent with Jordan~\cite{jordan2024cifar10}.
+\end{enumerate}
 
-\textbf{(3) Dirac init helps in a CNN reconstruction model.}
-Unlike in the ViT, where Dirac init collapses self-attention heads into a uniform transformation, the CNN's grouped convolutions are not subject to the same symmetry pathology.
-Near-identity initialisation allows early layers to act as pass-throughs while the decoder learns to predict masked regions, and specialisation emerges gradually.
-The $-1.84\%$ improvement is consistent with its intended behaviour in the original paper.
+Taken together, these reconstruction experiments complete the transferability picture: when applied within an architecture and recipe that avoid their specific failure modes, Jordan's speed-up techniques remain uniformly effective and compose additively, even across tasks (classification $\to$ masked reconstruction).
 
-Together, these results complete the transferability picture.
-When tricks are tested on the architecture and task they were designed for (or on a task that avoids their known failure modes), they are uniformly effective and compose well.
-The failures observed in ViT classification are not intrinsic to the tricks themselves but arise from specific mismatches: frozen whitening with strong augmentation, Dirac init with attention symmetry, and Lookahead with decaying LR schedules.
+\subsection{Why Dirac Initialization Improves Under Strong Augmentation}
 
-\subsection{Why Dirac Init Improves With Strong Augmentation}
-
-Full identity initialisation collapses all attention heads to the same transformation at epoch 0:
+Under full identity initialization ($\mathbf{W}_Q = \mathbf{W}_K = \mathbf{W}_V = \mathbf{W}_O = \mathbf{I}_D$), every self-attention head collapses to the exact same input-similarity map at epoch~0:
 \begin{equation}
     \operatorname{Attn}(X) =
     \operatorname{softmax} \!\left(
-    \frac{XX^\transpose}{\sqrt{d}}
+    \frac{XX^\transpose}{\sqrt{d_h}}
     \right) X.
 \end{equation}
-The model must break this symmetry before specialising, wasting early training.
-Under the weak recipe this costs $-7.90$\pp{}; under the strong recipe Mixup/CutMix supply the gradient diversity needed to break symmetry faster, narrowing the gap to $-2.22$\pp{}.
-Soft Dirac ($\alpha=0.3$) avoids the full collapse while retaining a mild identity prior, turning net-positive under the strong recipe ($+0.41$\pp{}).
+Before the heads can specialize into distinct spatial or semantic patterns, gradient updates must break this symmetry, wasting early optimization steps.
+Under the weak recipe, this penalty reaches $-7.90$\pp{}.
+Under the strong recipe, however, the high gradient diversity induced by RandAugment, Mixup, and CutMix breaks head symmetry substantially faster, narrowing the full-Dirac gap to $-2.22$\pp{}.
+Soft Dirac initialization ($\alpha{=}0.3$) avoids exact symmetry collapse altogether while preserving a gentle near-identity prior, turning net-positive under the strong recipe ($+0.41$\pp{}).
 
-\subsection{Why ScaleBias + Lookahead Hurts}
+\subsection{Why ScaleBias + Lookahead Degrades ViT Performance}
 
-Two independent issues compound.
-First, initialising ScaleBias with $s_i{=}1/9$ suppresses gradients reaching the transformer body by $0.11\times$; fixing to $s_i{=}1.0$ removes this.
-Second, Lookahead's slow-weight pull ($\phi\gets\phi+\alpha(\theta-\phi)$, $\theta\gets\phi$) partially reverses fast-weight progress every $k$ steps.
-Under a flat LR the fast weights converge in a consistent direction, so the pull is benign.
-Under OneCycleLR or cosine decay, the direction changes substantially across $k$ steps, introducing conflicting gradient history.
-The residual $-5.03$\pp{} after both fixes suggests that only a flat LR fully decouples Lookahead from the schedule.
+Two independent failure modes compound in the \methodC{} condition.
+First, initializing \texttt{ScaleBias} at $s_i{=}1/9$ attenuates gradients backpropagating into the transformer trunk by a factor of $9\times$ ($0.11\times$ magnitude), severely slowing optimization; restoring $s_i{=}1.0$ eliminates this bottleneck.
+Second, Lookahead's slow-weight interpolation ($\phi \gets \phi + \alpha(\theta - \phi)$, $\theta \gets \phi$) periodically pulls fast weights backward every $k{=}6$ steps.
+Under a flat learning rate, fast weights progress along a consistent descent direction, so slow-weight averaging reduces variance benignly.
+Under OneCycleLR or cosine annealing, however, the effective step scale and optimization curvature evolve across each $k$-step window, causing the pullback to inject stale gradient history.
+The residual $-5.03$\pp{} deficit in the strong recipe---even after setting $s_i{=}1.0$---indicates that a non-decaying learning-rate regime is required to decouple Lookahead from schedule interference.
 
 \subsection{Discussion}
 
-The results reveal two orthogonal axes of compatibility:
+Synthesizing our ViT classification and CNN reconstruction findings reveals two orthogonal axes governing trick transferability:
 \begin{enumerate}[leftmargin=*,topsep=2pt,itemsep=1pt]
-    \item \textbf{Architectural:} Dirac init and post-pooling output scaling assume convolutional structure and remain net-negative in transformers (though gaps narrow with appropriate fixes).
-    \item \textbf{Recipe:} Frozen whitening and Lookahead depend on training-recipe properties (augmentation statistics, LR schedule shape) independently of architecture.
+    \item \textbf{Architectural compatibility:} Dirac initialization and post-pooling output scaling rely on convolutional inductive biases and fail when transferred naively to attention layers or \texttt{[CLS]}-based heads (though soft Dirac blending mitigates attention symmetry collapse).
+    \item \textbf{Recipe compatibility:} Frozen patch whitening and Lookahead depend primarily on training-recipe properties---specifically input-augmentation statistics and learning-rate schedule dynamics---largely independently of the underlying architecture.
 \end{enumerate}
-The ``All methods combined'' condition is the worst result under both recipes, confirming that the failure modes are additive rather than self-cancelling.
+Notably, combining all four techniques yields the worst accuracy under both ViT recipes ($-23.63$\pp{} weak, $-9.68$\pp{} strong) yet the best performance on CNN masked reconstruction ($-9.27\%$ MSE), confirming that incompatible failure modes accumulate additively rather than canceling out.

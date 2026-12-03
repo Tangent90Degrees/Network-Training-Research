@@ -1,29 +1,29 @@
 \section{Introduction}\label{sec:intro}
 
-Training efficiency is a central concern in deep learning for computer vision.
-As models grow larger and datasets more complex, reducing the wall-clock time to reach a target accuracy directly lowers research iteration cost and energy consumption.
-This problem spans two important settings: \emph{classification}, which assigns an image to a learned class, and \emph{reconstruction}, which predicts masked or corrupted regions of an image.
-Both settings have seen rapid architectural progress, from convolutional neural networks (CNNs) to Vision Transformers (ViTs)~\cite{dosovitskiy2021vit}, yet efficient training recipes for these newer architectures remain underdeveloped.
+Training efficiency is a central challenge in deep learning for computer vision.
+As model capacities and dataset scales continue to grow, reducing the wall-clock time needed to reach a target level of accuracy directly lowers experimentation costs and energy consumption.
+This concern spans two foundational settings: \emph{image classification}, which maps an image to a semantic label, and \emph{masked reconstruction}, which predicts corrupted or missing image regions.
+Although both domains have witnessed rapid architectural evolution from convolutional neural networks (CNNs) to Vision Transformers (ViTs)~\cite{dosovitskiy2021vit}, principled fast-training recipes for transformer-based vision models remain comparatively underdeveloped.
 
-A key gap exists in the transfer of training acceleration techniques.
-Garg~\etal~\cite{garg2024cifar10} proposed four methods that dramatically accelerate CNN training on \cifar{}---frozen patch-whitening initialisation, Dirac (identity) initialisation, a ScaleBias output layer with the Lookahead optimiser, and alternating horizontal flip---achieving $94\%$ accuracy in 3.29 seconds on a single {GPU}.
-However, it is unknown whether these methods carry their benefits to \emph{transformer} architectures or to \emph{reconstruction} tasks, where the inductive biases and training dynamics differ substantially from CNN classification.
-Closing this gap is practically important: practitioners routinely apply CNN-era training recipes to ViTs without systematic validation, potentially wasting or even harming training efficiency.
+In the CNN literature, Jordan~\cite{jordan2024cifar10} achieved $94\%$ test accuracy on \cifar{} in just 3.29 seconds on a single GPU by combining four complementary speed-up techniques: frozen patch-whitening initialization, Dirac (identity) initialization, bias/output scaling paired with the Lookahead optimizer, and alternating horizontal flipping.
+Yet it remains unclear whether these gains carry over to \emph{transformer} architectures or to \emph{reconstruction} objectives, where inductive biases, gradient flow, and data-augmentation pipelines differ substantially from fast CNN classification.
+Resolving this question has direct practical value: practitioners frequently port CNN-era training heuristics to ViTs without systematic validation, risking suboptimal convergence or outright performance degradation.
 
-We address this gap through a controlled empirical study.
-We ask: \emph{Do the four CNN speed-up tricks of Garg~\etal{} transfer to (a) ViT-based classification and (b) CNN-based masked reconstruction?}
-Our main contributions are:
+We investigate this question through a controlled empirical study centered on two questions: \emph{Do the four CNN speed-up techniques of Jordan~\cite{jordan2024cifar10} transfer to (a) ViT-based image classification and (b) CNN-based masked reconstruction?}
+Our main contributions are fourfold:
 \begin{enumerate}[leftmargin=*,topsep=2pt,itemsep=1pt]
-    \item Two ViT classification baselines on \cifar{}: a \textbf{weak recipe} ($61.7\%$, 100 epochs) and a \textbf{strong recipe} ($81.4\%$, 300 epochs, RandAugment + Mixup/CutMix + DropPath), establishing the accuracy floor against which each trick is measured.
-    \item Per-trick ablations under both recipes, isolating the effect of each technique on training efficiency and final accuracy.
-    \item An analysis of why the same trick can help under one recipe and hurt under another, identifying the \emph{frozen-whitening/augmentation conflict} as the key mechanism.
-    \item A controlled CNN masked-reconstruction experiment that directly tests trick transferability to reconstruction tasks, confirming the conflict mechanism and showing that whitening's benefit is preserved when inputs are unaugmented.
+    \item \textbf{Dual-regime ViT baselines on \cifar{}:} We establish both a \textbf{weak recipe} ($61.7\%$ test accuracy, 100 epochs) and a \textbf{strong recipe} ($81.4\%$ test accuracy, 300 epochs with RandAugment, Mixup/CutMix, and DropPath), providing controlled accuracy baselines across distinct augmentation strengths.
+    \item \textbf{Systematic per-trick ablations:} We isolate each technique individually and evaluate all four jointly under both training recipes, quantifying their impact on convergence speed and final test accuracy.
+    \item \textbf{Mechanistic failure analysis:} We explain why the same technique can help under one recipe yet hurt under another, identifying the \emph{frozen-whitening/augmentation conflict}, attention-head symmetry collapse under Dirac initialization, and Lookahead's conflict with decaying learning-rate schedules.
+    \item \textbf{Cross-task validation via CNN masked reconstruction:} We test all four techniques on a self-supervised CNN masked-RGB reconstruction task, confirming that freezing the whitening basis is harmless when inputs remain unaugmented and that all four techniques compose constructively in their native regime.
 \end{enumerate}
 
-Our central finding is that trick transferability is a \emph{trick~$\times$~recipe} interaction, not a fixed property of the trick or the architecture.
-Frozen patch whitening accelerates convergence under basic augmentation ($+1.3$\pp{}) but hurts under strong augmentation ($-4.4$\pp{}); soft Dirac init is the only trick net-positive at the strong recipe level ($+0.4$\pp{}).
-Practitioners should evaluate each CNN trick under the full target training recipe and task before adopting it.
+Our central conclusion is that the transferability of training speed-up tricks is governed by a \emph{trick~$\times$~recipe} interaction rather than being an intrinsic property of a trick or architecture alone.
+Frozen patch whitening improves accuracy under basic augmentation ($+1.3$\pp{}) but severely degrades it under strong augmentation ($-4.4$\pp{}), whereas soft Dirac initialization becomes the sole net-positive technique under the strong recipe ($+0.4$\pp{}).
+Practitioners should therefore validate fast-training heuristics within the full target recipe and task before adoption.
 
-The paper is organised as follows. Section~\ref{sec:related} covers related work. Section~\ref{sec:data} describes the dataset and preprocessing. Section~\ref{sec:methods} details the model architecture and each adapted trick. Section~\ref{sec:experiments} presents results, ablations, and mechanistic analyses. Section~\ref{sec:conclusion} concludes.
-
-
+The remainder of the paper is organized as follows.
+Section~\ref{sec:related} reviews related work.
+Section~\ref{sec:data} describes the dataset, preprocessing, and augmentation pipelines.
+Section~\ref{sec:methods} details the ViT architecture and our adaptation of each CNN technique.
+Section~\ref{sec:experiments} presents our experimental results, ablations, and mechanistic analyses, and Section~\ref{sec:conclusion} concludes with directions for future work.

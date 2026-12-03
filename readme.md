@@ -64,8 +64,8 @@ Network-Training/
 ├── external/
 │   └── Cifar10CNN/         # Reference CNN codebase
 └── reports/
-    ├── paper.tex           # LaTeX report
-    └── paper.pdf           # Compiled PDF
+    ├── final/              # The final LaTeX report
+    └── template/           # A LaTeX template for the final report
 ```
 
 ## Running Experiments

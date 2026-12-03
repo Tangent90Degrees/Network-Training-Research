@@ -1,17 +1,17 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-We evaluated four fast-training techniques from a state-of-the-art CNN recipe on a Vision Transformer trained on \cifar{}, under both a weak recipe ($61.7\%$ baseline) and a strong recipe ($81.4\%$ baseline).
+We conducted a systematic empirical study evaluating whether four fast-training techniques from Jordan's state-of-the-art \cifar{} CNN recipe~\cite{jordan2024cifar10} transfer to a Vision Transformer under both a weak recipe ($61.7\%$ baseline) and a strong recipe ($81.4\%$ baseline), as well as to a CNN masked-reconstruction task.
 
-Under the weak recipe, representation-quality tricks transfer positively (whitening $+1.3$\pp{}, alternating flip $+0.8$\pp{}) while architecture-specific tricks are harmful (Dirac $-7.9$\pp{}, ScaleBias+Lookahead $-16.0$\pp{}).
-Under the strong recipe the picture partially reverses, with whitening flipping to $-4.4$\pp{} and soft Dirac becoming the only net-positive trick ($+0.4$\pp{}).
+Under the weak ViT recipe, representation- and data-level tricks transfer positively (frozen whitening $+1.3$\pp{}, alternating flip $+0.8$\pp{}), while architecture- and optimizer-specific tricks degrade performance (Dirac $-7.9$\pp{}, ScaleBias+Lookahead $-16.0$\pp{}).
+Under the strong ViT recipe, this behavior partially reverses: frozen whitening drops to $-4.4$\pp{} while soft Dirac initialization ($\alpha{=}0.3$) becomes the only net-positive technique ($+0.4$\pp{}).
 
-The central lesson is that trick transferability is a \emph{trick~$\times$~recipe} interaction, not a fixed architectural property.
-Frozen whitening is beneficial only when training augmentation preserves the patch statistics of the whitening basis; Mixup and CutMix destroy that match.
-Dirac init is harmful when augmentation is too weak to quickly break attention symmetry, and mildly helpful when it is strong enough.
-Lookahead conflicts with any monotonically decaying LR schedule regardless of architecture.
+Our central takeaway is that the transferability of training speed-up tricks is governed by the \emph{trick~$\times$~recipe} interaction rather than architectural compatibility alone.
+Frozen patch whitening helps only when training augmentations preserve the clean-image patch statistics used to compute the whitening basis; pixel-blending augmentations such as Mixup and CutMix break this alignment.
+Dirac initialization suffers from attention-head symmetry collapse when augmentation is weak, but becomes mildly beneficial in its soft form under strong augmentation.
+Finally, Lookahead conflicts with monotonically decaying learning-rate schedules irrespective of architecture.
 
-A controlled CNN masked-reconstruction experiment directly confirmed the whitening mechanism: trainable and frozen whitening perform identically when inputs are unaugmented, isolating the input-distribution mismatch as the sole cause of the reversal.
+Controlled CNN masked-reconstruction experiments directly validated these diagnoses: without pixel-blending augmentation, trainable and frozen whitening perform almost identically (isolating augmentation mismatch as the sole cause of the ViT reversal), and when evaluated under a flat learning rate on a convolutional encoder, all four tricks improve validation MSE individually and compose constructively for a $-9.27\%$ overall reduction.
 
 \paragraph{Future work.}
-The most direct next steps are: (1) learnable (unfrozen) whitening, which should recover whitening's benefit under strong augmentation; (2) decayed soft Dirac ($\alpha$ annealed to 0), which may turn further positive; (3) Lookahead paired with a flat LR to remove the schedule conflict; and (4) an all-methods combination using all three fixes, to test whether the corrected tricks compose additively.
+Four concrete extensions follow directly from our analyses: (1)~evaluating \emph{unfrozen} (learnable) patch-whitening initialization to retain its early-epoch convergence advantage while allowing adaptation to Mixup and CutMix; (2)~testing annealed soft Dirac schedules (decaying $\alpha \to 0$) to further improve transformer optimization; (3)~pairing Lookahead with a flat or plateau learning-rate schedule on ViTs to isolate its schedule conflict; and (4)~evaluating a combined recipe incorporating all three remedies to determine whether corrected speed-up tricks compose constructively in transformers.

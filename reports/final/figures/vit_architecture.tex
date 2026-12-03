@@ -1,0 +1,620 @@
+\documentclass[tikz,border=5pt]{standalone}
+\usepackage{fix-cm}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{
+    arrows.meta,
+    positioning,
+    fit,
+    backgrounds,
+    calc,
+    shapes.geometric,
+    decorations.pathreplacing,
+    shadows.blur
+}
+
+% ── Color Palette (CVPR / ICLR Publication Aesthetic) ─────────────────────────
+\definecolor{navyDark}{HTML}{0F172A}
+\definecolor{slateText}{HTML}{334155}
+\definecolor{slateMuted}{HTML}{64748B}
+\definecolor{slateBorder}{HTML}{CBD5E1}
+\definecolor{slateBg}{HTML}{F8FAFC}
+\definecolor{slateLight}{HTML}{F1F5F9}
+
+\definecolor{clsGold}{HTML}{D97706}
+\definecolor{clsBg}{HTML}{FEF3C7}
+\definecolor{clsBorder}{HTML}{F59E0B}
+
+\definecolor{patchCoral}{HTML}{E11D48}
+\definecolor{patchAmber}{HTML}{D97706}
+\definecolor{patchTeal}{HTML}{0D9488}
+\definecolor{patchIndigo}{HTML}{4F46E5}
+
+\definecolor{convTeal}{HTML}{0F766E}
+\definecolor{convBg}{HTML}{F0FDFA}
+\definecolor{convBorder}{HTML}{14B8A6}
+
+\definecolor{posPurple}{HTML}{7C3AED}
+\definecolor{posBg}{HTML}{F5F3FF}
+\definecolor{posBorder}{HTML}{A78BFA}
+
+\definecolor{attnBlue}{HTML}{1D4ED8}
+\definecolor{attnBg}{HTML}{EFF6FF}
+\definecolor{attnBorder}{HTML}{60A5FA}
+
+\definecolor{mlpOrange}{HTML}{C2410C}
+\definecolor{mlpBg}{HTML}{FFF7ED}
+\definecolor{mlpBorder}{HTML}{FB923C}
+
+\definecolor{dpRose}{HTML}{BE123C}
+\definecolor{dpBg}{HTML}{FFF1F2}
+\definecolor{dpBorder}{HTML}{FB7185}
+
+\definecolor{headGreen}{HTML}{047857}
+\definecolor{headBg}{HTML}{ECFDF5}
+\definecolor{headBorder}{HTML}{34D399}
+
+% ── Helper Macros ─────────────────────────────────────────────────────────────
+% Segmented horizontal feature vector bar (8 shaded segments representing 192-d)
+\newcommand{\drawvec}[6]{%
+    \begin{scope}[shift={(#1,#2)}]
+        \pgfmathsetmacro{\segw}{#3/8.0}%
+        \foreach \op [count=\i from 0] in {#6} {%
+            \fill[#5, opacity=\op] (\i*\segw, 0) rectangle ({(\i+1)*\segw}, #4);
+        }%
+        \draw[#5!85!black, line width=0.5pt, rounded corners=1.2pt] (0,0) rectangle (#3,#4);
+        \foreach \i in {1,...,7} {%
+            \draw[white, opacity=0.65, line width=0.35pt] (\i*\segw, 0.015) -- (\i*\segw, #4-0.015);
+        }%
+    \end{scope}%
+}
+
+% Mini Gaussian bell-curve icon for LayerNorm
+\newcommand{\drawlnicon}[2]{%
+    \begin{scope}[shift={(#1,#2)}]
+        \draw[slateMuted, line width=0.4pt] (-0.26,-0.13) -- (0.26,-0.13);
+        \draw[slateMuted, densely dotted, line width=0.35pt] (0,-0.13) -- (0,0.17);
+        \fill[attnBlue!22] plot[domain=-0.24:0.24, samples=25] (\x, {-0.13 + 0.27*exp(-(\x*\x)/0.011)}) -- (0.24,-0.13) -- (-0.24,-0.13) -- cycle;
+        \draw[attnBlue!85!black, line width=0.75pt] plot[domain=-0.24:0.24, samples=25] (\x, {-0.13 + 0.27*exp(-(\x*\x)/0.011)});
+    \end{scope}%
+}
+
+% Mini DropPath stochastic switch badge
+\newcommand{\drawdroppath}[2]{%
+    \begin{scope}[shift={(#1,#2)}]
+        \draw[dpBorder, dashed, line width=0.75pt, fill=dpBg, rounded corners=3pt]
+            (-0.60,-0.46) rectangle (0.60,0.46);
+        % Mini bypass switch graphic
+        \draw[dpRose, line width=0.75pt] (-0.30,0.16) -- (-0.12,0.16);
+        \draw[dpRose, line width=0.75pt] (0.12,0.16) -- (0.30,0.16);
+        \draw[dpRose, line width=0.85pt, line cap=round] (-0.12,0.16) -- (0.10,0.32);
+        \fill[dpRose] (-0.12,0.16) circle (0.04);
+        \fill[dpRose] (0.12,0.16) circle (0.04);
+        \node[font=\fontsize{6.0}{6.5}\selectfont\bfseries, text=dpRose] at (0,-0.08) {DropPath};
+        \node[font=\fontsize{4.9}{5.4}\selectfont, text=dpRose!85!black] at (0,-0.30) {$p_\ell\!\in\![0,0.1]$};
+    \end{scope}%
+}
+
+\begin{document}
+\begin{tikzpicture}[
+    x=1cm, y=1cm,
+    >=Stealth,
+    flow/.style={->, line width=1.0pt, draw=slateText, shorten >=1pt, shorten <=1pt},
+    resflow/.style={->, line width=0.85pt, draw=slateMuted, rounded corners=4.5pt},
+    plusnode/.style={circle, draw=slateText, fill=white, line width=0.85pt, inner sep=0pt, minimum size=0.40cm, font=\small\bfseries, text=navyDark},
+    stagehdr/.style={font=\fontsize{9.0}{10.0}\selectfont\bfseries, text=navyDark, anchor=south},
+    sublbl/.style={font=\fontsize{6.8}{7.8}\selectfont, text=slateMuted, align=center},
+    tinybadge/.style={font=\fontsize{6.2}{6.6}\selectfont\bfseries, inner sep=1.8pt, rounded corners=1.6pt}
+]
+
+% =============================================================================
+% BACKGROUND STAGE GUIDE BANDS (clean, harmonious grouping)
+% =============================================================================
+\draw[slateBorder!60, line width=0.55pt, fill=slateBg!55, rounded corners=6pt]
+    (-0.15, 0.25) rectangle (9.15, 8.65);
+\draw[slateBorder!60, line width=0.55pt, fill=slateBg!55, rounded corners=6pt]
+    (17.15, 0.25) rectangle (21.55, 8.65);
+
+% Subtle vertical divider separating Stage 1 (Image) from Stage 2 (Embedding)
+\draw[slateBorder!70, densely dotted, line width=0.55pt] (2.68, 1.15) -- (2.68, 8.42);
+
+% Stage Titles across top
+\node[stagehdr] at (1.28, 8.76) {1. Patch Partition};
+\node[stagehdr] at (5.92, 8.76) {2. Patch Embedding \& Tokenization};
+\node[stagehdr] at (13.15, 8.76) {3. Pre-LN Transformer Encoder ($\times 9$ Blocks)};
+\node[stagehdr] at (19.35, 8.76) {4. Classification Head};
+
+% =============================================================================
+% STAGE 1: INPUT IMAGE (32x32x3) WITH 8x8 PATCH GRID & 4 HIGHLIGHTED PATCHES
+% =============================================================================
+\begin{scope}[shift={(0.12, 3.85)}]
+    % Soft shadow frame around crisp real CIFAR-10 horse image (2.32 cm x 2.32 cm)
+    \node[inner sep=0pt, anchor=south west, draw=navyDark!80, line width=0.8pt,
+          blur shadow={shadow blur steps=5, shadow xshift=0.6pt, shadow yshift=-0.9pt, shadow opacity=20}]
+          (inputimg) at (0,0) {\includegraphics[width=2.32cm,height=2.32cm]{vit_assets/cifar_horse.png}};
+
+    % 8x8 white grid overlay (cell size = 0.29 cm)
+    \foreach \k in {1,...,7} {
+        \draw[white, opacity=0.72, line width=0.42pt] (\k*0.29, 0) -- (\k*0.29, 2.32);
+        \draw[white, opacity=0.72, line width=0.42pt] (0, \k*0.29) -- (2.32, \k*0.29);
+    }
+
+    % Highlight 4 representative patches
+    % Patch 1: r=0, c=0
+    \draw[patchCoral, line width=1.3pt] (0.00, 2.03) rectangle (0.29, 2.32);
+    % Patch 18: r=2, c=1
+    \draw[patchAmber, line width=1.3pt] (0.29, 1.45) rectangle (0.58, 1.74);
+    % Patch 21: r=2, c=4
+    \draw[patchTeal, line width=1.3pt] (1.16, 1.45) rectangle (1.45, 1.74);
+    % Patch 64: r=7, c=7
+    \draw[patchIndigo, line width=1.3pt] (2.03, 0.00) rectangle (2.32, 0.29);
+
+    \node[font=\fontsize{7.5}{8.2}\selectfont\bfseries, text=navyDark] at (1.16, 2.58) {Input Image};
+    \node[font=\fontsize{6.8}{7.8}\selectfont\bfseries, text=slateText] at (1.16, -0.34) {$32{\times}32{\times}3$ RGB};
+    \node[font=\fontsize{6.4}{7.4}\selectfont, text=slateMuted] at (1.16, -0.68) {$8{\times}8$ grid $\to$ 64 patches};
+    \node[font=\fontsize{6.2}{7.0}\selectfont, text=slateMuted] at (1.16, -1.00) {(each $4{\times}4{\times}3 = 48$)};
+\end{scope}
+
+% Model spec badge tucked cleanly at bottom-left of Stage 1
+\draw[slateBorder!90, fill=white, rounded corners=3.5pt, line width=0.6pt]
+    (0.12, 0.46) rectangle (4.96, 1.24);
+\node[font=\fontsize{6.5}{7.6}\selectfont, text=navyDark, align=center]
+    at (2.54, 0.85) {\textbf{ViT-Small} ($D{=}192,\; L{=}9,\; H{=}4$)\\4{,}028{,}170 trainable parameters};
+
+% =============================================================================
+% STAGE 2A: EXTRACTED 4x4 RGB PATCHES
+% =============================================================================
+\node[inner sep=0pt, draw=patchCoral, line width=1.1pt] (p1) at (3.44, 6.26)
+    {\includegraphics[width=0.46cm,height=0.46cm]{vit_assets/patch_1.png}};
+\node[inner sep=0pt, draw=patchAmber, line width=1.1pt] (p18) at (3.44, 5.44)
+    {\includegraphics[width=0.46cm,height=0.46cm]{vit_assets/patch_18.png}};
+\node[inner sep=0pt, draw=patchTeal, line width=1.1pt] (p21) at (3.44, 4.62)
+    {\includegraphics[width=0.46cm,height=0.46cm]{vit_assets/patch_21.png}};
+\node[font=\fontsize{9.0}{9.0}\selectfont\bfseries, text=slateMuted] at (3.44, 4.02) {$\vdots$};
+\node[inner sep=0pt, draw=patchIndigo, line width=1.1pt] (p64) at (3.44, 3.42)
+    {\includegraphics[width=0.46cm,height=0.46cm]{vit_assets/patch_64.png}};
+
+% Crisp index labels with generous gap from Stage 1 image
+\node[font=\fontsize{6.4}{6.8}\selectfont\bfseries, text=patchCoral, anchor=east] at (3.16, 6.26) {$p_1$};
+\node[font=\fontsize{6.4}{6.8}\selectfont\bfseries, text=patchAmber, anchor=east] at (3.16, 5.44) {$p_{18}$};
+\node[font=\fontsize{6.4}{6.8}\selectfont\bfseries, text=patchTeal, anchor=east] at (3.16, 4.62) {$p_{21}$};
+\node[font=\fontsize{6.4}{6.8}\selectfont\bfseries, text=patchIndigo, anchor=east] at (3.16, 3.42) {$p_{64}$};
+
+% Clean curved dashed leader lines from highlighted image cells to extracted patches
+\draw[patchCoral!80, line width=0.65pt, densely dashed] (0.41, 6.03) to[out=22, in=168] (2.82, 6.28);
+\draw[patchAmber!80, line width=0.65pt, densely dashed] (0.70, 5.45) to[out=12, in=172] (2.78, 5.44);
+\draw[patchTeal!80, line width=0.65pt, densely dashed] (1.57, 5.45) to[out=-22, in=168] (2.78, 4.64);
+\draw[patchIndigo!80, line width=0.65pt, densely dashed] (2.44, 4.00) to[out=-24, in=168] (2.78, 3.42);
+
+\node[sublbl] at (3.44, 2.74) {Extracted\\$4{\times}4$ patches};
+
+% =============================================================================
+% STAGE 2B: CONV2D PATCH EMBEDDING MODULE (Illustrative Filter Bank)
+% =============================================================================
+\draw[convBorder, line width=0.9pt, fill=convBg, rounded corners=4pt,
+      blur shadow={shadow blur steps=4, shadow xshift=0.5pt, shadow yshift=-0.7pt, shadow opacity=14}]
+    (3.98, 3.06) rectangle (5.92, 6.66);
+
+\node[font=\fontsize{7.5}{8.2}\selectfont\bfseries, text=convTeal] at (4.95, 6.32) {Patch Embed};
+\node[font=\fontsize{5.8}{6.4}\selectfont, text=slateText] at (4.95, 5.96) {\texttt{Conv2d} ($4{\times}4$, $s{=}4$)};
+
+% Illustrative 3-channel RGB 4x4 kernel bank stacked inside Conv2d box
+\begin{scope}[shift={(4.48, 4.30)}]
+    % Blue channel 4x4 filter (back)
+    \fill[blue!22, draw=blue!65!black, line width=0.45pt] (0.28, 0.28) rectangle (0.84, 0.84);
+    \foreach \g in {1,2,3} {
+        \draw[blue!45, line width=0.3pt] (0.28+\g*0.14, 0.28) -- (0.28+\g*0.14, 0.84);
+        \draw[blue!45, line width=0.3pt] (0.28, 0.28+\g*0.14) -- (0.84, 0.28+\g*0.14);
+    }
+    % Green channel 4x4 filter (mid)
+    \fill[green!24, draw=green!55!black, line width=0.45pt] (0.14, 0.14) rectangle (0.70, 0.70);
+    \foreach \g in {1,2,3} {
+        \draw[green!45!black, opacity=0.5, line width=0.3pt] (0.14+\g*0.14, 0.14) -- (0.14+\g*0.14, 0.70);
+        \draw[green!45!black, opacity=0.5, line width=0.3pt] (0.14, 0.14+\g*0.14) -- (0.70, 0.14+\g*0.14);
+    }
+    % Red channel 4x4 filter (front)
+    \fill[red!22, draw=red!65!black, line width=0.45pt] (0.00, 0.00) rectangle (0.56, 0.56);
+    \foreach \g in {1,2,3} {
+        \draw[red!45, line width=0.3pt] (\g*0.14, 0.00) -- (\g*0.14, 0.56);
+        \draw[red!45, line width=0.3pt] (0.00, \g*0.14) -- (0.56, \g*0.14);
+    }
+    \node[font=\fontsize{6.2}{6.8}\selectfont\bfseries, text=convTeal] at (0.47, -0.32) {192 filters};
+\end{scope}
+
+\node[font=\fontsize{6.3}{7.0}\selectfont, text=slateMuted] at (4.95, 3.40) {$\mathbb{R}^{48} \!\to\! \mathbb{R}^{192}$};
+
+% Arrows from extracted patches into Conv2d
+\foreach \yy in {6.26, 5.44, 4.62, 3.42} {
+    \draw[->, slateText!80, line width=0.65pt] (3.70, \yy) -- (3.96, \yy);
+}
+
+% =============================================================================
+% STAGE 2C: EMBEDDED VECTORS + [CLS] + POSITIONAL EMBEDDINGS -> 65 x 192
+% =============================================================================
+% Token Sequence Container Card
+\draw[slateBorder, line width=0.85pt, fill=white, rounded corners=4pt,
+      blur shadow={shadow blur steps=4, shadow xshift=0.5pt, shadow yshift=-0.7pt, shadow opacity=12}]
+    (6.28, 3.06) rectangle (8.94, 7.42);
+
+% Learnable [CLS] pill cleanly centered above Token Sequence
+\draw[clsBorder, line width=0.8pt, fill=clsBg, rounded corners=3pt]
+    (6.28, 7.86) rectangle (8.94, 8.38);
+\node[font=\fontsize{6.2}{6.8}\selectfont\bfseries, text=clsGold!85!black] at (7.61, 8.12) {Learnable \texttt{[CLS]} $\in \mathbb{R}^{192}$};
+\draw[->, clsGold, line width=0.9pt] (6.68, 7.86) -- (6.68, 7.20);
+
+% Sequence tensor label cleanly placed on top-right of Token Sequence card
+\node[font=\fontsize{6.3}{6.8}\selectfont\bfseries, text=navyDark, fill=white, inner xsep=3pt, inner ysep=1pt]
+    at (8.05, 7.42) {$\mathbf{Z}_0 \in \mathbb{R}^{65\times 192}$};
+
+% Token 0: [CLS] vector (Warm Gold)
+\node[tinybadge, fill=clsBg, draw=clsBorder, text=clsGold!90!black] at (6.68, 6.98) {\texttt{CLS}};
+\drawvec{7.10}{6.83}{1.64}{0.30}{clsGold}{0.88,0.45,0.72,0.95,0.35,0.68,0.82,0.52}
+
+% Thin dotted separator between CLS and patch tokens
+\draw[slateBorder, densely dotted, line width=0.6pt] (6.40, 6.62) -- (8.82, 6.62);
+
+% Patch Embedding Vectors (192-d segmented bars)
+\node[font=\fontsize{6.5}{6.8}\selectfont\bfseries, text=patchCoral] at (6.68, 6.26) {$\mathbf{e}_1$};
+\drawvec{7.10}{6.11}{1.64}{0.30}{patchCoral}{0.35,0.85,0.58,0.28,0.90,0.48,0.72,0.40}
+
+\node[font=\fontsize{6.5}{6.8}\selectfont\bfseries, text=patchAmber] at (6.68, 5.44) {$\mathbf{e}_{18}$};
+\drawvec{7.10}{5.29}{1.64}{0.30}{patchAmber}{0.75,0.32,0.92,0.60,0.40,0.82,0.28,0.65}
+
+\node[font=\fontsize{6.5}{6.8}\selectfont\bfseries, text=patchTeal] at (6.68, 4.62) {$\mathbf{e}_{21}$};
+\drawvec{7.10}{4.47}{1.64}{0.30}{patchTeal}{0.48,0.78,0.30,0.88,0.62,0.35,0.92,0.55}
+
+\node[font=\fontsize{9.0}{9.0}\selectfont\bfseries, text=slateMuted] at (7.92, 4.02) {$\vdots$};
+
+\node[font=\fontsize{6.5}{6.8}\selectfont\bfseries, text=patchIndigo] at (6.68, 3.42) {$\mathbf{e}_{64}$};
+\drawvec{7.10}{3.27}{1.64}{0.30}{patchIndigo}{0.82,0.42,0.68,0.34,0.76,0.90,0.45,0.62}
+
+% Arrows from Conv2d into embedded patch vectors
+\foreach \yy in {6.26, 5.44, 4.62, 3.42} {
+    \draw[->, convTeal!85, line width=0.65pt] (5.94, \yy) -- (6.26, \yy);
+}
+
+% Positional Embeddings Card cleanly below Token Sequence
+\node[plusnode, draw=posPurple, fill=posBg, text=posPurple] (posadd) at (7.61, 2.54) {$+$};
+\draw[->, posPurple, line width=0.85pt] (posadd.north) -- (7.61, 3.05);
+
+\draw[posBorder, line width=0.85pt, fill=posBg, rounded corners=4pt,
+      blur shadow={shadow blur steps=4, shadow xshift=0.5pt, shadow yshift=-0.7pt, shadow opacity=12}]
+    (5.32, 0.46) rectangle (8.94, 2.06);
+
+% Illustrative 8x8 spatial gradient grid inside Pos Embed card
+\begin{scope}[shift={(5.56, 0.66)}]
+    \foreach \r in {0,...,7} {
+        \foreach \c in {0,...,7} {
+            \pgfmathtruncatemacro{\mix}{int(15 + \r*6 + \c*6)}
+            \fill[posPurple!\mix!cyan!75, draw=white, line width=0.2pt]
+                (\c*0.135, {(7-\r)*0.135}) rectangle ({(\c+1)*0.135}, {(8-\r)*0.135});
+        }
+    }
+    \draw[posPurple!80!black, line width=0.5pt] (0,0) rectangle (1.08,1.08);
+    % Tiny gold CLS position cell
+    \fill[clsGold!80, draw=clsGold!95!black, line width=0.45pt] (0, 1.13) rectangle (0.24, 1.29);
+    \node[font=\fontsize{5.0}{5.0}\selectfont\bfseries, text=white] at (0.12, 1.21) {0};
+    \node[font=\fontsize{5.2}{5.2}\selectfont, text=posPurple!85!black, anchor=west] at (0.28, 1.21) {$1\dots 64$};
+\end{scope}
+
+\node[font=\fontsize{7.2}{8.2}\selectfont\bfseries, text=posPurple!85!black, align=left, anchor=west]
+    at (6.82, 1.56) {Positional\\Embeddings};
+\node[font=\fontsize{6.2}{7.2}\selectfont, text=slateMuted, align=left, anchor=west]
+    at (6.82, 0.90) {Learnable\\$\mathbf{E}_\text{pos}\!\in\!\mathbb{R}^{65\times 192}$};
+
+\draw[->, posPurple, line width=0.85pt] (7.61, 2.06) -- (posadd.south);
+
+% =============================================================================
+% STAGE 3: PRE-LN TRANSFORMER ENCODER (x9 STACKED BLOCKS)
+% =============================================================================
+% 3D stacked back-cards showing depth = 9
+\draw[slateBorder!90, line width=0.75pt, fill=slateLight!90, rounded corners=6pt]
+    (9.94, 1.46) rectangle (16.82, 8.62);
+\draw[slateBorder, line width=0.80pt, fill=slateBg, rounded corners=6pt]
+    (9.80, 1.32) rectangle (16.68, 8.48);
+
+% Main front Transformer Block container (width = 6.88 cm, height = 7.16 cm!)
+\draw[navyDark!55, line width=1.0pt, fill=white, rounded corners=6pt,
+      blur shadow={shadow blur steps=5, shadow xshift=0.7pt, shadow yshift=-1.0pt, shadow opacity=16}]
+    (9.66, 1.18) rectangle (16.54, 8.34);
+
+% Bold "x 9" Depth Pill Badge at top-right
+\node[fill=navyDark, text=white, font=\fontsize{8.2}{8.8}\selectfont\bfseries,
+      rounded corners=3.5pt, inner xsep=5.5pt, inner ysep=2.6pt] at (16.10, 8.34) {$\times\,9$};
+
+% Connecting arrow from Token Sequence (Stage 2) into Stage 3 (with Dropout label)
+\draw[flow, line width=1.05pt] (8.94, 6.26) -- (9.80, 6.26);
+\node[font=\fontsize{6.0}{6.8}\selectfont, text=slateMuted, align=center, fill=white, inner sep=1.2pt]
+    at (9.35, 6.72) {Drop\\0.1};
+
+% ── SUB-BLOCK A (TOP HALF): Pre-LN + Multi-Head Self-Attention + DropPath + Add ──
+\draw[slateBorder!75, dashed, line width=0.55pt] (9.84, 4.74) -- (16.36, 4.74);
+\node[font=\fontsize{6.6}{7.2}\selectfont\bfseries, text=attnBlue!85!black, anchor=west]
+    at (9.84, 8.08) {Sub-layer 1: Multi-Head Self-Attention};
+
+% Residual entry split & top skip arc
+\fill[navyDark] (9.86, 6.26) circle (0.05);
+\draw[resflow] (9.86, 6.26) -- (9.86, 7.78) -- (16.18, 7.78) -- (16.18, 6.48);
+\node[font=\fontsize{6.0}{6.6}\selectfont, text=slateMuted, fill=white, inner xsep=3pt, inner ysep=1pt]
+    at (13.02, 7.78) {Residual connection};
+
+% LayerNorm 1 (with bell-curve icon)
+\draw[slateMuted!80, line width=0.75pt, fill=slateLight, rounded corners=3pt]
+    (10.08, 5.72) rectangle (10.80, 6.80);
+\drawlnicon{10.44}{6.44}
+\node[font=\fontsize{7.0}{7.4}\selectfont\bfseries, text=navyDark] at (10.44, 5.98) {LN};
+\draw[->, slateText, line width=0.75pt] (9.86, 6.26) -- (10.08, 6.26);
+
+% MHSA Box (10.96 to 14.54 -> 3.58 cm wide x 2.48 cm tall!)
+\draw[attnBorder, line width=0.9pt, fill=attnBg, rounded corners=4pt]
+    (10.96, 5.00) rectangle (14.54, 7.48);
+\node[font=\fontsize{6.5}{7.0}\selectfont\bfseries, text=attnBlue] at (12.75, 7.26)
+    {4-Head Self-Attention ($d_h{=}48$)};
+
+% Inside MHSA: Q, K, V vertical chips
+\node[draw=attnBlue!75, fill=white, rounded corners=1.5pt, font=\fontsize{6.2}{6.4}\selectfont\bfseries,
+      text=attnBlue, inner sep=2.2pt, minimum width=0.38cm] (qbox) at (11.34, 6.66) {$Q$};
+\node[draw=patchTeal!85, fill=white, rounded corners=1.5pt, font=\fontsize{6.2}{6.4}\selectfont\bfseries,
+      text=patchTeal, inner sep=2.2pt, minimum width=0.38cm] (kbox) at (11.34, 6.14) {$K$};
+\node[draw=posPurple!85, fill=white, rounded corners=1.5pt, font=\fontsize{6.2}{6.4}\selectfont\bfseries,
+      text=posPurple, inner sep=2.2pt, minimum width=0.38cm] (vbox) at (11.34, 5.62) {$V$};
+\node[font=\fontsize{5.6}{6.0}\selectfont, text=slateMuted] at (11.34, 5.22) {$\mathbf{W}_\text{QKV}$};
+
+% 4 Parallel Color-Coded Attention Heads
+\begin{scope}[shift={(11.78, 5.44)}]
+    \fill[attnBlue!78, rounded corners=1.2pt] (0, 1.08) rectangle (0.64, 1.36);
+    \node[font=\fontsize{5.6}{5.6}\selectfont\bfseries, text=white] at (0.32, 1.22) {Head 1};
+    \fill[patchTeal!82, rounded corners=1.2pt] (0, 0.73) rectangle (0.64, 1.01);
+    \node[font=\fontsize{5.6}{5.6}\selectfont\bfseries, text=white] at (0.32, 0.87) {Head 2};
+    \fill[posPurple!78, rounded corners=1.2pt] (0, 0.38) rectangle (0.64, 0.66);
+    \node[font=\fontsize{5.6}{5.6}\selectfont\bfseries, text=white] at (0.32, 0.52) {Head 3};
+    \fill[patchCoral!82, rounded corners=1.2pt] (0, 0.03) rectangle (0.64, 0.31);
+    \node[font=\fontsize{5.6}{5.6}\selectfont\bfseries, text=white] at (0.32, 0.17) {Head 4};
+\end{scope}
+
+% Tiny arrows QKV -> Heads
+\draw[->, slateMuted, line width=0.55pt] (11.56, 6.62) -- (11.76, 6.56);
+\draw[->, slateMuted, line width=0.55pt] (11.56, 6.14) -- (11.76, 6.14);
+\draw[->, slateMuted, line width=0.55pt] (11.56, 5.66) -- (11.76, 5.72);
+
+% Miniature 6x6 Attention Score Heatmap Matrix
+\begin{scope}[shift={(12.64, 5.60)}]
+    \foreach \r/\rowvals in {
+        0/{92,55,40,75,35,62},
+        1/{45,88,52,30,22,18},
+        2/{38,48,85,60,25,20},
+        3/{70,28,58,90,65,30},
+        4/{35,20,28,62,86,48},
+        5/{50,18,22,30,45,84}%
+    } {
+        \foreach \v [count=\c from 0] in \rowvals {
+            \fill[attnBlue!\v!white, draw=white, line width=0.22pt]
+                (\c*0.18, {(5-\r)*0.18}) rectangle ({(\c+1)*0.18}, {(6-\r)*0.18});
+        }
+    }
+    \draw[attnBlue!85!black, line width=0.55pt] (0,0) rectangle (1.08, 1.08);
+    \node[font=\fontsize{4.9}{5.4}\selectfont, text=attnBlue!90!black] at (0.16, -0.32) {$\operatorname{softmax}(QK^\mathsf{T}\!/\sqrt{d_h})V$};
+    \node[font=\fontsize{5.4}{5.8}\selectfont, text=slateMuted] at (0.54, 1.24) {$65{\times}65$ attn};
+\end{scope}
+
+% Arrow Heads -> Attention Map
+\draw[->, slateMuted, line width=0.55pt] (12.44, 6.14) -- (12.62, 6.14);
+
+% Concat + Output Projection W_O vertical strip inside MHSA
+\draw[attnBlue!80, fill=white, rounded corners=2pt, line width=0.65pt]
+    (13.94, 5.36) rectangle (14.38, 6.92);
+\node[font=\fontsize{5.8}{6.4}\selectfont\bfseries, text=attnBlue, rotate=90] at (14.16, 6.14) {Concat\,+\,$\mathbf{W}_O$};
+\draw[->, slateMuted, line width=0.55pt] (13.74, 6.14) -- (13.92, 6.14);
+
+% Arrow LN1 -> MHSA -> DropPath1 -> Add1
+\draw[->, slateText, line width=0.75pt] (10.80, 6.26) -- (10.96, 6.26);
+\drawdroppath{15.26}{6.26}
+\draw[->, slateText, line width=0.75pt] (14.54, 6.26) -- (14.66, 6.26);
+\node[plusnode] (add1) at (16.18, 6.26) {$+$};
+\draw[->, slateText, line width=0.75pt] (15.86, 6.26) -- (add1.west);
+
+% ── CLEAN S-ROUTE FROM ADD 1 TO SUB-BLOCK B (MLP) ──
+\draw[->, slateText, line width=0.85pt, rounded corners=4pt]
+    (add1.south) -- (16.18, 4.90) -- (9.86, 4.90) -- (9.86, 2.86) -- (10.08, 2.86);
+
+% ── SUB-BLOCK B (BOTTOM HALF): Pre-LN + 2-Layer MLP (192->768->192) + DropPath + Add ──
+\node[font=\fontsize{6.6}{7.2}\selectfont\bfseries, text=mlpOrange!90!black, anchor=west]
+    at (9.84, 4.50) {Sub-layer 2: Feed-Forward MLP};
+
+% Residual entry split & top skip arc for MLP
+\fill[navyDark] (9.86, 2.86) circle (0.05);
+\draw[resflow] (9.86, 2.86) -- (9.86, 4.22) -- (16.18, 4.22) -- (16.18, 3.08);
+\node[font=\fontsize{6.0}{6.6}\selectfont, text=slateMuted, fill=white, inner xsep=3pt, inner ysep=1pt]
+    at (13.02, 4.22) {Residual connection};
+
+% LayerNorm 2 (with bell-curve icon)
+\draw[slateMuted!80, line width=0.75pt, fill=slateLight, rounded corners=3pt]
+    (10.08, 2.32) rectangle (10.80, 3.40);
+\drawlnicon{10.44}{3.04}
+\node[font=\fontsize{7.0}{7.4}\selectfont\bfseries, text=navyDark] at (10.44, 2.58) {LN};
+
+% 2-Layer MLP Box (10.96 to 14.54 -> 3.58 cm wide x 2.48 cm tall!)
+\draw[mlpBorder, line width=0.9pt, fill=mlpBg, rounded corners=4pt]
+    (10.96, 1.46) rectangle (14.54, 3.94);
+\node[font=\fontsize{6.5}{7.0}\selectfont\bfseries, text=mlpOrange] at (12.75, 3.72)
+    {2-Layer MLP ($192 \!\to\! 768 \!\to\! 192$)};
+
+% Genuine Miniature 3-Layer Neural Network Graphic (3 -> 6 -> 3 neurons)
+\begin{scope}[shift={(11.40, 2.64)}]
+    % Connections Layer 1 (x=0) -> Layer 2 (x=0.88)
+    \foreach \yi in {-0.40, 0.00, 0.40} {
+        \foreach \yh in {-0.65, -0.39, -0.13, 0.13, 0.39, 0.65} {
+            \draw[mlpOrange!38, line width=0.38pt] (0, \yi) -- (0.88, \yh);
+        }
+    }
+    % Connections Layer 2 (x=0.88) -> Layer 3 (x=1.76)
+    \foreach \yh in {-0.65, -0.39, -0.13, 0.13, 0.39, 0.65} {
+        \foreach \yo in {-0.40, 0.00, 0.40} {
+            \draw[mlpOrange!38, line width=0.38pt] (0.88, \yh) -- (1.76, \yo);
+        }
+    }
+    % Input nodes (192)
+    \foreach \yi in {-0.40, 0.00, 0.40} {
+        \filldraw[fill=white, draw=mlpOrange, line width=0.75pt] (0, \yi) circle (0.082);
+    }
+    % Hidden nodes (768 = 4x expansion)
+    \foreach \yh in {-0.65, -0.39, -0.13, 0.13, 0.39, 0.65} {
+        \filldraw[fill=mlpOrange!75, draw=mlpOrange!95!black, line width=0.65pt] (0.88, \yh) circle (0.074);
+    }
+    % Output nodes (192)
+    \foreach \yo in {-0.40, 0.00, 0.40} {
+        \filldraw[fill=white, draw=mlpOrange, line width=0.75pt] (1.76, \yo) circle (0.082);
+    }
+    % Layer dimension micro-labels
+    \node[font=\fontsize{5.8}{6.2}\selectfont\bfseries, text=slateMuted] at (0, -0.94) {192};
+    \node[font=\fontsize{5.8}{6.2}\selectfont\bfseries, text=mlpOrange] at (0.88, -0.94) {768 ($4{\times}$)};
+    \node[font=\fontsize{5.8}{6.2}\selectfont\bfseries, text=slateMuted] at (1.76, -0.94) {192};
+\end{scope}
+
+% Miniature GELU Activation Curve Box beside the MLP graph
+\begin{scope}[shift={(13.92, 2.64)}]
+    \draw[mlpBorder!90, fill=white, rounded corners=2.5pt, line width=0.65pt]
+        (-0.46, -0.56) rectangle (0.46, 0.56);
+    % Mini axes
+    \draw[slateMuted!70, line width=0.4pt] (-0.36, -0.12) -- (0.36, -0.12);
+    \draw[slateMuted!70, line width=0.4pt] (0.00, -0.28) -- (0.00, 0.44);
+    % Smooth GELU curve approximation
+    \draw[mlpOrange, line width=1.05pt]
+        (-0.34, -0.12) .. controls (-0.18, -0.12) and (-0.12, -0.20) .. (-0.05, -0.16)
+        .. controls (0.05, -0.10) and (0.18, 0.14) .. (0.34, 0.40);
+    \node[font=\fontsize{6.0}{6.4}\selectfont\bfseries, text=mlpOrange] at (0, -0.43) {GELU};
+\end{scope}
+
+% Arrow LN2 -> MLP -> DropPath2 -> Add2
+\draw[->, slateText, line width=0.75pt] (10.80, 2.86) -- (10.96, 2.86);
+\drawdroppath{15.26}{2.86}
+\draw[->, slateText, line width=0.75pt] (14.54, 2.86) -- (14.66, 2.86);
+\node[plusnode] (add2) at (16.18, 2.86) {$+$};
+\draw[->, slateText, line width=0.75pt] (15.86, 2.86) -- (add2.west);
+
+% ── DropPath Linear Schedule Ramp Footer cleanly centered below Encoder ──
+\draw[dpBorder!85, dashed, line width=0.65pt, fill=dpBg!65, rounded corners=3.5pt]
+    (9.66, 0.28) rectangle (16.54, 0.94);
+% 9 tiny ascending bars representing linearly scaled DropPath 0 -> 0.1
+\begin{scope}[shift={(9.88, 0.42)}]
+    \foreach \b in {0,...,8} {
+        \pgfmathsetmacro{\bh}{0.05 + \b*0.044}
+        \fill[dpRose!75, draw=dpRose!95!black, line width=0.3pt]
+            (\b*0.125, 0) rectangle (\b*0.125 + 0.09, \bh);
+    }
+    \draw[slateMuted, line width=0.4pt] (-0.03, 0) -- (1.13, 0);
+\end{scope}
+\node[font=\fontsize{5.6}{6.2}\selectfont, text=dpRose!90!black, anchor=west]
+    at (11.14, 0.61) {\textbf{Strong recipe:} DropPath scaled $0 \!\to\! 0.1$ (blocks $1\text{--}9$)};
+
+% =============================================================================
+% STAGE 4: FINAL LAYERNORM -> [CLS] EXTRACTION -> LINEAR HEAD -> 10 LOGITS
+% =============================================================================
+% Connecting arrow from Encoder Output (add2) sweeping cleanly to Final LayerNorm
+\draw[flow, line width=1.05pt, rounded corners=5pt]
+    (add2.east) -- (16.92, 2.86) -- (16.92, 7.88) -- (17.44, 7.88);
+
+% 4A: Final LayerNorm (with bell-curve icon)
+\draw[slateMuted!85, line width=0.8pt, fill=white, rounded corners=3.5pt,
+      blur shadow={shadow blur steps=4, shadow xshift=0.5pt, shadow yshift=-0.7pt, shadow opacity=12}]
+    (17.46, 7.46) rectangle (21.24, 8.30);
+\drawlnicon{17.94}{7.88}
+\node[font=\fontsize{7.4}{8.0}\selectfont\bfseries, text=navyDark, anchor=west]
+    at (18.36, 8.00) {Final LayerNorm};
+\node[font=\fontsize{6.3}{7.0}\selectfont, text=slateMuted, anchor=west]
+    at (18.36, 7.68) {Sequence $\mathbf{Z}_9 \!\in\! \mathbb{R}^{65\times 192}$};
+
+\draw[flow] (19.35, 7.46) -- (19.35, 7.06);
+
+% 4B: [CLS] Token Extraction (Gold CLS highlighted, 64 patch tokens dimmed!)
+\draw[clsBorder, line width=0.85pt, fill=white, rounded corners=3.5pt,
+      blur shadow={shadow blur steps=4, shadow xshift=0.5pt, shadow yshift=-0.7pt, shadow opacity=12}]
+    (17.46, 5.36) rectangle (21.24, 7.04);
+\node[font=\fontsize{7.2}{7.8}\selectfont\bfseries, text=clsGold!85!black]
+    at (19.35, 6.80) {Extract \texttt{[CLS]} Token};
+
+% Active Gold CLS vector
+\node[tinybadge, fill=clsBg, draw=clsBorder, text=clsGold!90!black] at (18.04, 6.32) {\texttt{CLS}};
+\drawvec{18.48}{6.18}{1.76}{0.28}{clsGold}{0.92,0.52,0.84,0.96,0.44,0.75,0.88,0.60}
+\node[font=\fontsize{5.8}{6.2}\selectfont\bfseries, text=clsGold!90!black, anchor=west] at (20.32, 6.32) {$\in\!\mathbb{R}^{192}$};
+
+% Faded/discarded patch tokens (1..64)
+\drawvec{18.48}{5.82}{1.76}{0.17}{slateMuted}{0.16,0.22,0.14,0.20,0.18,0.15,0.22,0.16}
+\drawvec{18.48}{5.56}{1.76}{0.17}{slateMuted}{0.14,0.18,0.20,0.15,0.22,0.14,0.18,0.15}
+\node[font=\fontsize{5.3}{5.8}\selectfont, text=slateMuted!85] at (18.04, 5.77) {$1\dots 64$};
+\node[font=\fontsize{5.4}{5.8}\selectfont\itshape, text=slateMuted!85, anchor=west] at (20.32, 5.77) {unused};
+
+\draw[->, clsGold!90!black, line width=1.05pt] (19.35, 5.36) -- (19.35, 4.96);
+
+% 4C: Linear Classification Head (192 -> 10) with mini dense fan-out graphic
+\draw[headBorder, line width=0.85pt, fill=headBg, rounded corners=3.5pt,
+      blur shadow={shadow blur steps=4, shadow xshift=0.5pt, shadow yshift=-0.7pt, shadow opacity=12}]
+    (17.46, 3.88) rectangle (21.24, 4.94);
+
+% Mini dense projection graphic on left of Linear Head box
+\begin{scope}[shift={(17.88, 4.41)}]
+    \foreach \yi in {-0.32, -0.16, 0.00, 0.16, 0.32} {
+        \foreach \yo in {-0.22, 0.00, 0.22} {
+            \draw[headGreen!45, line width=0.4pt] (0, \yi) -- (0.64, \yo);
+        }
+    }
+    \foreach \yi in {-0.32, -0.16, 0.00, 0.16, 0.32} {
+        \filldraw[fill=clsGold!75, draw=clsGold!95!black, line width=0.45pt] (0, \yi) circle (0.05);
+    }
+    \foreach \yo in {-0.22, 0.00, 0.22} {
+        \filldraw[fill=headGreen!80, draw=headGreen!95!black, line width=0.5pt] (0.64, \yo) circle (0.062);
+    }
+\end{scope}
+
+\node[font=\fontsize{7.4}{8.0}\selectfont\bfseries, text=headGreen, anchor=west]
+    at (18.82, 4.58) {Linear Head};
+\node[font=\fontsize{6.5}{7.2}\selectfont, text=slateText, anchor=west]
+    at (18.82, 4.22) {$\mathbb{R}^{192} \!\to\! \mathbb{R}^{10}$};
+
+\draw[->, headGreen, line width=1.05pt] (19.35, 3.88) -- (19.35, 3.50);
+
+% 4D: 10 Class Logits Bar Chart (peaking on "horse"!)
+\draw[headBorder!90, line width=0.85pt, fill=white, rounded corners=3.5pt,
+      blur shadow={shadow blur steps=4, shadow xshift=0.5pt, shadow yshift=-0.7pt, shadow opacity=12}]
+    (17.46, 0.46) rectangle (21.24, 3.48);
+
+\node[font=\fontsize{7.2}{7.8}\selectfont\bfseries, text=navyDark]
+    at (19.35, 3.24) {10 Class Logits (CIFAR-10)};
+
+\begin{scope}[shift={(18.62, 0.62)}]
+    % Baseline axis
+    \draw[slateMuted, line width=0.5pt] (0, 0) -- (0, 2.38);
+
+    % 10 classes from top (0) to bottom (9)
+    \foreach \cls/\barw/\col [count=\i from 0] in {
+        airplane/0.24/slateMuted!40,
+        auto/0.16/slateMuted!40,
+        bird/0.34/slateMuted!40,
+        cat/0.40/slateMuted!40,
+        deer/0.68/slateMuted!55,
+        dog/0.36/slateMuted!40,
+        frog/0.14/slateMuted!40,
+        horse/1.86/headGreen!88,
+        ship/0.20/slateMuted!40,
+        truck/0.22/slateMuted!40%
+    } {
+        \pgfmathsetmacro{\yy}{2.16 - \i*0.232}
+        \fill[\col, rounded corners=1pt] (0.03, \yy) rectangle (0.03+\barw, \yy+0.155);
+        \ifnum\i=7
+            \node[font=\fontsize{6.0}{6.4}\selectfont\bfseries, text=headGreen!90!black, anchor=east]
+                at (-0.06, \yy+0.078) {\cls};
+            \node[font=\fontsize{5.8}{6.2}\selectfont\bfseries, text=headGreen!90!black, anchor=west]
+                at (0.08+\barw, \yy+0.078) {max};
+        \else
+            \node[font=\fontsize{5.8}{6.2}\selectfont, text=slateMuted, anchor=east]
+                at (-0.06, \yy+0.078) {\cls};
+        \fi
+    }
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

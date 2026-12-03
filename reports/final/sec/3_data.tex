@@ -2,27 +2,27 @@
 \label{sec:data}
 
 \paragraph{Dataset.}
-All experiments use \textbf{CIFAR-10}~\cite{krizhevsky2009cifar}, a standard benchmark for image classification consisting of 60{,}000 colour images ($32\times32$ pixels) evenly distributed across 10 classes (airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck).
-The standard split provides 50{,}000 training images and 10{,}000 test images.
+All experiments are conducted on \textbf{\cifar{}}~\cite{krizhevsky2009cifar}, a standard image-classification benchmark comprising 60{,}000 color images ($32\times32$ pixels) evenly balanced across 10 object categories (airplane, automobile, bird, cat, deer, dog, frog, horse, ship, and truck).
+The canonical split contains 50{,}000 training images and 10{,}000 test images.
 
 \paragraph{Train/validation split.}
-We hold out 10\% of the training set (5{,}000 images) as a validation set for checkpoint selection, leaving 45{,}000 images for training.
-The split is determined by a fixed random seed and is identical across all experiments so that validation accuracy is directly comparable.
+We hold out 10\% of the training set (5{,}000 images) as a fixed validation split for checkpoint selection, leaving 45{,}000 images for training.
+The split is generated with a fixed random seed and shared identically across all experiments to ensure directly comparable validation metrics.
 
 \paragraph{Preprocessing.}
-Raw pixel values in $\{0,\ldots,255\}$ are normalised to $[0,1]$ and then standardised channel-wise using the CIFAR-10 training-set statistics ($\mu = (0.4914, 0.4822, 0.4465)$, $\sigma = (0.2470, 0.2435, 0.2616)$).
+Raw pixel intensities in $\{0,\ldots,255\}$ are rescaled to $[0,1]$ and standardized per channel using the \cifar{} training-set mean and standard deviation:
+$\mu = (0.4914, 0.4822, 0.4465)$ and $\sigma = (0.2470, 0.2435, 0.2616)$.
 
 \paragraph{Augmentation.}
-The two training recipes differ in the augmentation applied during training (validation and test images are always clean):
-
+The weak and strong recipes differ primarily in the training-time augmentations applied to input images, while validation and test images always remain clean:
 \begin{itemize}[leftmargin=*,topsep=2pt,itemsep=1pt]
-    \item \textbf{Weak recipe:} random $32\times32$ crop from a 4-pixel reflect-padded image, random horizontal flip.
-    \item \textbf{Strong recipe:} same crop and flip, followed by RandAugment ($n{=}2$, $m{=}9$), then Mixup ($\alpha{=}0.8$) or CutMix ($\alpha{=}1.0$) applied at the batch level (each with 50\% probability per batch).
+    \item \textbf{Weak recipe:} Random $32\times32$ cropping from a 4-pixel reflect-padded image, followed by random horizontal flipping.
+    \item \textbf{Strong recipe:} The same random crop and horizontal flip, followed by RandAugment ($n{=}2$, $m{=}9$) and batch-level Mixup ($\alpha{=}0.8$) or CutMix ($\alpha{=}1.0$), each applied with 50\% probability per batch.
 \end{itemize}
 
-The key difference between recipes is that Mixup and CutMix blend pairs of images at the pixel level, fundamentally changing the distribution seen by the patch embedding.
-This is the mechanism behind the whitening reversal documented in Section~\ref{sec:experiments}: the whitened basis is computed from clean images and therefore mismatches the blended inputs.
+Crucially, Mixup and CutMix combine pairs of images directly in pixel space, substantially altering the local patch statistics observed by the patch-embedding layer.
+As we demonstrate in Section~\ref{sec:experiments}, this distributional shift drives the performance reversal of frozen patch whitening: filters computed from clean images are mismatched to blended training patches.
 
 \paragraph{Whitening basis.}
-For experiments with frozen patch-whitening initialisation, the patch covariance matrix is computed from the first 5{,}000 training images (clean, before any augmentation), using all overlapping $4\times4$ patches.
-This is identical to the procedure in the original CNN paper~\cite{garg2024cifar10}.
+For experiments employing frozen patch-whitening initialization, the patch covariance matrix is estimated from the first 5{,}000 clean training images prior to any data augmentation.
+Following the PCA whitening procedure of Jordan~\cite{jordan2024cifar10}, we extract $4\times4$ patches matching the ViT patch-embedding kernel (and overlapping $2\times2$ patches in the CNN reconstruction encoder).
