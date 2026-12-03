@@ -14,8 +14,7 @@ A learnable classification token \texttt{[CLS]} $\in \R^{192}$ is prepended to t
     \textbf{(1)~Patch Partition:} A $32\times 32\times 3$ \cifar{} image is divided into 64 non-overlapping $4\times 4$ patches.
     \textbf{(2)~Patch Embedding \& Tokenization:} A strided \texttt{Conv2d} ($4\times 4$, stride 4) projects each $48$-dimensional RGB patch into $\R^{192}$; a learnable \texttt{[CLS]} token is prepended and learnable positional embeddings $\mathbf{E}_\text{pos}$ are added to form $\mathbf{Z}_0 \in \R^{65\times 192}$.
     \textbf{(3)~Pre-LN Transformer Encoder:} Nine stacked Pre-LN blocks~\cite{dosovitskiy2021vit} each apply 4-head self-attention ($d_h{=}48$) and a two-layer GELU MLP ($192 \to 768 \to 192$) with residual connections; under the strong recipe, DropPath~\cite{huang2016deep} is linearly scaled from $0$ to $0.1$ across depth.
-    \textbf{(4)~Classification Head:} After a final LayerNorm, the \texttt{[CLS]} representation is extracted and projected linearly to 10 class logits (4{,}028{,}170 trainable parameters in total).}
-    \label{fig:vit-arch}
+    \textbf{(4)~Classification Head:} After a final LayerNorm, the \texttt{[CLS]} representation is extracted and projected linearly to 10 class logits (4{,}028{,}170 trainable parameters in total).}\label{fig:vit-arch}
 \end{figure*}
 
 The token sequence passes through $L{=}9$ stacked Pre-LN transformer encoder blocks~\cite{dosovitskiy2021vit}.
@@ -69,7 +68,7 @@ The patch-embedding weights are then frozen for the entire training run.
 \paragraph{Dirac (identity) initialization.}
 In the CNN, the first $C_\text{in}$ kernels of each subsequent convolutional layer are initialized as Dirac deltas, turning early layers into near-identity pass-throughs so that deviations from the identity are learned smoothly.
 
-We adapt this principle to the query--key--value (QKV) and output projection matrices of every self-attention layer.
+We adapt this principle to the query-key-value (QKV) and output projection matrices of every self-attention layer.
 Each of the three $D \times D$ sub-matrices of $\mathbf{W}_\text{QKV} \in \R^{3D \times D}$ is initialized to the identity $\mathbf{I}_D$, and the output projection $\mathbf{W}_O \in \R^{D \times D}$ is likewise set to $\mathbf{I}_D$.
 To test whether exact identity initialization is overly restrictive for multi-head attention, we also evaluate a \emph{soft} variant that interpolates between identity and standard random initialization:
 $\mathbf{W} \leftarrow \alpha \mathbf{I}_D + (1 - \alpha)\mathbf{W}_\text{rand}$ with $\alpha = 0.3$.
