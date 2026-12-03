@@ -11,11 +11,11 @@ Resolving this question has direct practical value: practitioners frequently por
 
 We investigate this question through a controlled empirical study centered on two questions: \emph{Do the four CNN speed-up techniques of Jordan~\cite{jordan2024cifar10} transfer to (a) ViT-based image classification and (b) CNN-based masked reconstruction?}
 Our main contributions are fourfold:
-\begin{enumerate}[leftmargin=*,topsep=2pt,itemsep=1pt]
-    \item \textbf{Dual-regime ViT baselines on \cifar{}:} We establish both a \textbf{weak recipe} ($61.7\%$ test accuracy, 100 epochs) and a \textbf{strong recipe} ($81.4\%$ test accuracy, 300 epochs with RandAugment, Mixup/CutMix, and DropPath), providing controlled accuracy baselines across distinct augmentation strengths.
-    \item \textbf{Systematic per-trick ablations:} We isolate each technique individually and evaluate all four jointly under both training recipes, quantifying their impact on convergence speed and final test accuracy.
-    \item \textbf{Mechanistic failure analysis:} We explain why the same technique can help under one recipe yet hurt under another, identifying the \emph{frozen-whitening/augmentation conflict}, attention-head symmetry collapse under Dirac initialization, and Lookahead's conflict with decaying learning-rate schedules.
-    \item \textbf{Cross-task validation via CNN masked reconstruction:} We test all four techniques on a self-supervised CNN masked-RGB reconstruction task, confirming that freezing the whitening basis is harmless when inputs remain unaugmented and that all four techniques compose constructively in their native regime.
+\begin{enumerate}[topsep=0.5em,itemsep=0.5em]
+    \item \textbf{Dual-regime ViT baselines on \cifar{}.} We establish both a \textbf{weak recipe} ($61.7\%$ test accuracy, 100 epochs) and a \textbf{strong recipe} ($81.4\%$ test accuracy, 300 epochs with RandAugment, Mixup/CutMix, and DropPath), providing controlled accuracy baselines across distinct augmentation strengths.
+    \item \textbf{Systematic per-trick ablations.} We isolate each technique individually and evaluate all four jointly under both training recipes, quantifying their impact on convergence speed and final test accuracy.
+    \item \textbf{Mechanistic failure analysis.} We explain why the same technique can help under one recipe yet hurt under another, identifying the \emph{frozen-whitening/augmentation conflict}, attention-head symmetry collapse under Dirac initialization, and Lookahead's conflict with decaying learning-rate schedules.
+    \item \textbf{Cross-task validation via CNN masked reconstruction.} We test all four techniques on a self-supervised CNN masked-RGB reconstruction task, confirming that freezing the whitening basis is harmless when inputs remain unaugmented and that all four techniques compose constructively in their native regime.
 \end{enumerate}
 
 Our central conclusion is that the transferability of training speed-up tricks is governed by a \emph{trick~$\times$~recipe} interaction rather than being an intrinsic property of a trick or architecture alone.

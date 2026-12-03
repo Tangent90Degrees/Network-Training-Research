@@ -4,20 +4,27 @@
 \paragraph{Dataset.}
 All experiments are conducted on \textbf{\cifar{}}~\cite{krizhevsky2009cifar}, a standard image-classification benchmark comprising 60{,}000 color images ($32\times32$ pixels) evenly balanced across 10 object categories (airplane, automobile, bird, cat, deer, dog, frog, horse, ship, and truck).
 The canonical split contains 50{,}000 training images and 10{,}000 test images.
+Figure~\ref{fig:cifar10-overview} provides an overview of representative samples from all 10 classes together with our experimental split and normalization statistics.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{figures/cifar10_overview.pdf}
+    \caption{\textbf{Overview of the \cifar{} dataset and experimental split.} Top: four representative $32\times32$ RGB images from each of the 10 balanced object classes (6{,}000 images per class). Bottom: our fixed 45{,}000 / 5{,}000 / 10{,}000 train/validation/test split; the hatched teal segment denotes the first 5{,}000 clean training images used to estimate the PCA patch-whitening covariance basis.}\label{fig:cifar10-overview}
+\end{figure}
 
 \paragraph{Train/validation split.}
 We hold out 10\% of the training set (5{,}000 images) as a fixed validation split for checkpoint selection, leaving 45{,}000 images for training.
 The split is generated with a fixed random seed and shared identically across all experiments to ensure directly comparable validation metrics.
 
 \paragraph{Preprocessing.}
-Raw pixel intensities in $\{0,\ldots,255\}$ are rescaled to $[0,1]$ and standardized per channel using the \cifar{} training-set mean and standard deviation:
+Raw pixel intensities in $\left\{0,\ldots,255\right\}$ are rescaled to $\left[0,1\right]$ and standardized per channel using the \cifar{} training-set mean and standard deviation:
 $\mu = (0.4914, 0.4822, 0.4465)$ and $\sigma = (0.2470, 0.2435, 0.2616)$.
 
 \paragraph{Augmentation.}
 The weak and strong recipes differ primarily in the training-time augmentations applied to input images, while validation and test images always remain clean:
-\begin{itemize}[leftmargin=*,topsep=2pt,itemsep=1pt]
-    \item \textbf{Weak recipe:} Random $32\times32$ cropping from a 4-pixel reflect-padded image, followed by random horizontal flipping.
-    \item \textbf{Strong recipe:} The same random crop and horizontal flip, followed by RandAugment ($n{=}2$, $m{=}9$) and batch-level Mixup ($\alpha{=}0.8$) or CutMix ($\alpha{=}1.0$), each applied with 50\% probability per batch.
+\begin{itemize}[topsep=0.5em,itemsep=0.5em]
+    \item \textbf{Weak recipe.} Random $32\times32$ cropping from a 4-pixel reflect-padded image, followed by random horizontal flipping.
+    \item \textbf{Strong recipe.} The same random crop and horizontal flip, followed by RandAugment ($n{=}2$, $m{=}9$) and batch-level Mixup ($\alpha{=}0.8$) or CutMix ($\alpha{=}1.0$), each applied with 50\% probability per batch.
 \end{itemize}
 
 Crucially, Mixup and CutMix combine pairs of images directly in pixel space, substantially altering the local patch statistics observed by the patch-embedding layer.

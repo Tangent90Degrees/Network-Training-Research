@@ -1,0 +1,153 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{fix-cm}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{
+    arrows.meta,
+    positioning,
+    calc,
+    patterns
+}
+
+% ── Matching CVPR Color Palette ───────────────────────────────────────────────
+\definecolor{navyDark}{HTML}{0F172A}
+\definecolor{slateText}{HTML}{334155}
+\definecolor{slateMuted}{HTML}{64748B}
+\definecolor{slateBorder}{HTML}{CBD5E1}
+\definecolor{slateBg}{HTML}{F8FAFC}
+
+\definecolor{trainBlue}{HTML}{2563EB}
+\definecolor{whitenTeal}{HTML}{0D9488}
+\definecolor{valAmber}{HTML}{D97706}
+\definecolor{testGreen}{HTML}{059669}
+
+\begin{document}
+\begin{tikzpicture}[
+    x=1cm, y=1cm,
+    >=Stealth
+]
+
+% Outer clean background card
+\draw[slateBorder!80, line width=0.65pt, fill=slateBg, rounded corners=5.5pt]
+    (0.00, 0.00) rectangle (10.50, 7.62);
+
+% ── Top Header Strip ──────────────────────────────────────────────────────────
+\node[font=\fontsize{9.4}{10.4}\selectfont\bfseries, text=navyDark]
+    at (5.25, 7.26) {CIFAR-10 Dataset Overview};
+\node[font=\fontsize{6.8}{7.6}\selectfont, text=slateMuted]
+    at (5.25, 6.90) {60{,}000 color images ($32{\times}32{\times}3$ RGB) $\cdot$ 10 balanced classes (6{,}000 images per class)};
+
+% ── 10 Class Sample Cards (5 columns x 2 rows) ────────────────────────────────
+\foreach \cls/\labeltxt [count=\i from 0] in {
+    airplane/airplane,
+    automobile/automobile,
+    bird/bird,
+    cat/cat,
+    deer/deer,
+    dog/dog,
+    frog/frog,
+    horse/horse,
+    ship/ship,
+    truck/truck%
+} {
+    \pgfmathtruncatemacro{\row}{\i / 5}
+    \pgfmathtruncatemacro{\col}{mod(\i, 5)}
+    \pgfmathsetmacro{\cx}{0.38 + \col * 1.98}
+    \pgfmathsetmacro{\cy}{4.46 - \row * 2.28}
+
+    % Subtle crisp drop shadow (clean offset fill, zero double-border halo)
+    \fill[navyDark!7, rounded corners=3.5pt]
+        (\cx + 0.03, \cy - 0.04) rectangle (\cx + 1.85, \cy + 2.08);
+
+    % Crisp white card frame
+    \draw[slateBorder, line width=0.65pt, fill=white, rounded corners=3.5pt]
+        (\cx, \cy) rectangle (\cx + 1.82, \cy + 2.12);
+
+    % 2x2 real CIFAR-10 mosaic inside card (1.64 cm x 1.64 cm)
+    \node[inner sep=0pt, anchor=south west, draw=slateBorder!70, line width=0.35pt]
+        at (\cx + 0.09, \cy + 0.39)
+        {\includegraphics[width=1.64cm,height=1.64cm]{cifar10_assets/\cls.png}};
+
+    % Class name cleanly centered below mosaic
+    \node[font=\fontsize{7.2}{7.8}\selectfont\bfseries, text=navyDark]
+        at (\cx + 0.91, \cy + 0.19) {\labeltxt};
+}
+
+% ── Bottom Panel: Experimental Split & Whitening Subset ───────────────────────
+\fill[navyDark!6, rounded corners=4pt]
+    (0.41, 0.20) rectangle (10.15, 1.92);
+\draw[slateBorder, line width=0.65pt, fill=white, rounded corners=4pt]
+    (0.38, 0.24) rectangle (10.12, 1.96);
+
+\node[font=\fontsize{7.2}{7.8}\selectfont\bfseries, text=navyDark, anchor=west]
+    at (0.58, 1.72) {Experimental Split (60{,}000 images)};
+\node[font=\fontsize{6.2}{6.8}\selectfont, text=slateMuted, anchor=east]
+    at (9.92, 1.72) {Fixed split across all runs};
+
+% Proportional stacked bar: total width = 9.34 cm (x = 0.58 .. 9.92), y = 1.02 .. 1.46
+% Train = 45,000 / 60,000 = 75.00% -> 7.005 cm (first 5,000 = 0.778 cm hatched as PCA whitening subset)
+% Val   =  5,000 / 60,000 =  8.33% -> 0.778 cm
+% Test  = 10,000 / 60,000 = 16.67% -> 1.557 cm
+\begin{scope}[shift={(0.58, 1.02)}]
+    % Train (45k total)
+    \fill[trainBlue!86, rounded corners=2pt] (0.000, 0) rectangle (7.005, 0.44);
+    \fill[trainBlue!86] (6.880, 0) rectangle (7.005, 0.44);
+
+    % Sub-highlight first 5k (inside Train) with teal tint + diagonal stripes
+    \fill[whitenTeal!90, rounded corners=2pt] (0.000, 0) rectangle (0.778, 0.44);
+    \fill[whitenTeal!90] (0.650, 0) rectangle (0.778, 0.44);
+    \fill[pattern=north east lines, pattern color=white!40, opacity=0.45]
+        (0.000, 0) rectangle (0.778, 0.44);
+
+    % Val (5k)
+    \fill[valAmber!88] (7.005, 0) rectangle (7.783, 0.44);
+
+    % Test (10k)
+    \fill[testGreen!86, rounded corners=2pt] (7.783, 0) rectangle (9.340, 0.44);
+    \fill[testGreen!86] (7.783, 0) rectangle (7.910, 0.44);
+
+    % Subtle dashed boundary for the 5k subset inside Train; solid white dividers between Train / Val / Test
+    \draw[white, densely dashed, line width=0.8pt] (0.778, 0.02) -- (0.778, 0.42);
+    \draw[white, line width=1.2pt] (7.005, 0) -- (7.005, 0.44);
+    \draw[white, line width=1.2pt] (7.783, 0) -- (7.783, 0.44);
+
+    % Crisp outer border around full bar
+    \draw[navyDark!45, line width=0.55pt, rounded corners=2pt] (0, 0) rectangle (9.340, 0.44);
+
+    % Segment labels inside bar
+    \node[font=\fontsize{5.8}{6.2}\selectfont\bfseries, text=white] at (0.389, 0.22) {5k};
+    \node[font=\fontsize{6.6}{7.0}\selectfont\bfseries, text=white] at (3.890, 0.22) {Training: 45{,}000 (75.0\%)};
+    \node[font=\fontsize{5.8}{6.2}\selectfont\bfseries, text=white] at (7.394, 0.22) {5k};
+    \node[font=\fontsize{6.3}{6.7}\selectfont\bfseries, text=white] at (8.562, 0.22) {Test: 10k};
+\end{scope}
+
+% Clean legend row below stacked bar
+\begin{scope}[shift={(0.58, 0.72)}]
+    \fill[whitenTeal!90, rounded corners=1pt] (0.00, -0.07) rectangle (0.20, 0.11);
+    \fill[pattern=north east lines, pattern color=white!40, opacity=0.45] (0.00, -0.07) rectangle (0.20, 0.11);
+    \node[font=\fontsize{5.8}{6.4}\selectfont, text=slateText, anchor=west]
+        at (0.26, 0.02) {First 5k of train: PCA whitening};
+
+    \fill[trainBlue!86, rounded corners=1pt] (3.92, -0.07) rectangle (4.12, 0.11);
+    \node[font=\fontsize{5.8}{6.4}\selectfont, text=slateText, anchor=west]
+        at (4.18, 0.02) {Train (45k, aug.)};
+
+    \fill[valAmber!88, rounded corners=1pt] (6.22, -0.07) rectangle (6.42, 0.11);
+    \node[font=\fontsize{5.8}{6.4}\selectfont, text=slateText, anchor=west]
+        at (6.48, 0.02) {Val (5k, clean)};
+
+    \fill[testGreen!86, rounded corners=1pt] (8.10, -0.07) rectangle (8.30, 0.11);
+    \node[font=\fontsize{5.8}{6.4}\selectfont, text=slateText, anchor=west]
+        at (8.36, 0.02) {Test (10k)};
+\end{scope}
+
+% Subtle channel normalization footer with comfortable left/right padding
+\node[font=\fontsize{5.5}{6.2}\selectfont, text=slateMuted]
+    at (5.25, 0.42) {Channel standardization: $\mu = (0.4914,\, 0.4822,\, 0.4465)$, $\sigma = (0.2470,\, 0.2435,\, 0.2616)$};
+
+\end{tikzpicture}
+\end{document}

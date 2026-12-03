@@ -1,5 +1,4 @@
-\section{Experiments}
-\label{sec:experiments}
+\section{Experiments}\label{sec:experiments}
 
 \subsection{Experimental Setup}
 
@@ -74,8 +73,7 @@ Each technique is evaluated in isolation against its matched baseline, and an ``
     \caption{Test accuracy on \cifar{} under both ViT training recipes.
     $\Delta$ denotes the change in percentage points (pp) relative to the corresponding baseline.
     Strong-recipe \methodC{} uses $s_i{=}1.0$ and cosine decay.
-    Boldface marks the best single-trick result in each regime.}
-    \label{tab:results}
+    Boldface marks the best single-trick result in each regime.}\label{tab:results}
 \end{table*}
 
 Table~\ref{tab:results} summarizes the classification results across both recipes.
@@ -101,8 +99,7 @@ Frozen patch whitening reverses from the strongest positive trick to a $-4.39$\p
         300   & \textbf{81.1} & 81.0          & 77.0          & 79.2  & 75.3  & 70.8 \\
         \bottomrule
     \end{tabular}
-    \caption{Validation accuracy (\%) at selected epochs under the strong recipe (\emph{Base}: baseline, \emph{Alt}: alternating flip, \emph{White}: frozen whitening, \emph{Dirac}: full Dirac, \emph{SB+LA}: ScaleBias+Lookahead, \emph{All}: all methods). Bold marks the highest value per epoch.}
-    \label{tab:epochs}
+    \caption{Validation accuracy (\%) at selected epochs under the strong recipe (\emph{Base}: baseline, \emph{Alt}: alternating flip, \emph{White}: frozen whitening, \emph{Dirac}: full Dirac, \emph{SB+LA}: ScaleBias+Lookahead, \emph{All}: all methods). Bold marks the highest value per epoch.}\label{tab:epochs}
 \end{table}
 
 Table~\ref{tab:epochs} and Figure~\ref{fig:curves} trace convergence throughout the 300-epoch strong-recipe runs.
@@ -111,8 +108,7 @@ Notably, frozen whitening accelerates early learning---leading all methods by $+
 \begin{figure*}[ht]
     \centering
     \includegraphics[width=\linewidth]{figures/comparison_v3.png}
-    \caption{Training accuracy under Mixup/CutMix (left) and clean-image validation accuracy (right) over 300 epochs under the strong recipe. Soft Dirac and Alternating Flip closely track the baseline, whereas Frozen Whitening, ScaleBias+Lookahead, and All Methods lag behind in later epochs.}
-    \label{fig:curves}
+    \caption{Training accuracy under Mixup/CutMix (left) and clean-image validation accuracy (right) over 300 epochs under the strong recipe. Soft Dirac and Alternating Flip closely track the baseline, whereas Frozen Whitening, ScaleBias+Lookahead, and All Methods lag behind in later epochs.}\label{fig:curves}
 \end{figure*}
 
 \subsection{Why Whitening Reverses Under the Strong Recipe}
@@ -127,11 +123,10 @@ To decouple the effect of \emph{freezing} from \emph{augmentation mismatch}, we 
 \begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figures/cnn_reconstruction.png}
-    \caption{Validation MSE on masked RGB reconstruction over 20 epochs (lower is better). Both trainable and frozen whitening outperform the random baseline throughout training and yield virtually identical trajectories, confirming that freezing itself is benign when input statistics match.}
-    \label{fig:reconstruction}
+    \caption{Validation MSE on masked RGB reconstruction over 20 epochs (lower is better). Both trainable and frozen whitening outperform the random baseline throughout training and yield virtually identical trajectories, confirming that freezing itself is benign when input statistics match.}\label{fig:reconstruction}
 \end{figure}
 
-As shown in Figure~\ref{fig:reconstruction}, both trainable and frozen whitening consistently outperform the randomly initialized baseline at every epoch (final validation MSE: $0.01175$ and $0.01176$ vs.\ $0.01195$, a $\sim 1.7\%$ relative error reduction).
+As shown in Figure~\ref{fig:reconstruction}, both trainable and frozen whitening consistently outperform the randomly initialized baseline at every epoch (final validation MSE:\@ $0.01175$ and $0.01176$ vs.\ $0.01195$, a $\sim 1.7\%$ relative error reduction).
 Critically, trainable and frozen whitening differ by only $\Delta = 0.000009$ MSE, proving that \emph{freezing the whitening layer is not inherently detrimental}.
 The $-4.39$\pp{} reversal in strong-recipe ViT classification is therefore attributable specifically to the distributional mismatch between the frozen clean-image basis and the heavily augmented inputs.
 
@@ -159,21 +154,19 @@ Table~\ref{tab:recon} reports final validation MSE, and Figure~\ref{fig:reconstr
         All methods       & \textbf{0.011075} & $-$9.27\% \\
         \bottomrule
     \end{tabular}
-    \caption{Final validation MSE on CNN masked-RGB reconstruction at epoch~20 (lower is better). $\Delta$ denotes relative MSE change versus the baseline.}
-    \label{tab:recon}
+    \caption{Final validation MSE on CNN masked-RGB reconstruction at epoch~20 (lower is better). $\Delta$ denotes relative MSE change versus the baseline.}\label{tab:recon}
 \end{table}
 
 \begin{figure}[ht]
     \centering
     \includegraphics[width=\linewidth]{figures/cnn_reconstruction_full.png}
-    \caption{Validation MSE trajectories over 20 epochs across all trick variants on CNN masked reconstruction. Every individual technique improves upon the baseline, Lookahead provides the largest single gain, and combining all methods achieves the lowest error.}
-    \label{fig:reconstruction_full}
+    \caption{Validation MSE trajectories over 20 epochs across all trick variants on CNN masked reconstruction. Every individual technique improves upon the baseline, Lookahead provides the largest single gain, and combining all methods achieves the lowest error.}\label{fig:reconstruction_full}
 \end{figure}
 
 In stark contrast to ViT classification, \emph{every single technique} reduces validation MSE on CNN masked reconstruction, and the techniques compose constructively: combining all methods delivers the best performance ($-9.27\%$ relative MSE reduction).
 Three key findings explain this divergence:
 
-\begin{enumerate}[leftmargin=*,topsep=2pt,itemsep=2pt]
+\begin{enumerate}[topsep=0.5em,itemsep=0.5em]
     \item \textbf{Frozen whitening succeeds without augmentation conflict.}
     Because random block masking preserves the local patch covariance of visible regions, the frozen clean-image whitening basis remains aligned with the training inputs.
     The resulting $-1.35\%$ MSE reduction parallels the weak-recipe ViT gain ($+1.31$\pp{}) and reinforces that augmentation mismatch---not weight freezing---drives the strong-recipe reversal.
@@ -215,7 +208,7 @@ The residual $-5.03$\pp{} deficit in the strong recipe---even after setting $s_i
 \subsection{Discussion}
 
 Synthesizing our ViT classification and CNN reconstruction findings reveals two orthogonal axes governing trick transferability:
-\begin{enumerate}[leftmargin=*,topsep=2pt,itemsep=1pt]
+\begin{enumerate}[topsep=0.5em,itemsep=0.5em]
     \item \textbf{Architectural compatibility:} Dirac initialization and post-pooling output scaling rely on convolutional inductive biases and fail when transferred naively to attention layers or \texttt{[CLS]}-based heads (though soft Dirac blending mitigates attention symmetry collapse).
     \item \textbf{Recipe compatibility:} Frozen patch whitening and Lookahead depend primarily on training-recipe properties---specifically input-augmentation statistics and learning-rate schedule dynamics---largely independently of the underlying architecture.
 \end{enumerate}
